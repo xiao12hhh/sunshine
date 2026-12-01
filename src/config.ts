@@ -17,7 +17,7 @@ export const siteConfig: SiteConfig = {
 	},
 	banner: {
 		enable: true,
-		src: "assets/images/banner.png", // 换成你自己的图：放进 src/assets/images/，再改这里；想铺全屏用 position: "center"
+		src: "/banner/banner.jpg", // 首页大图：放 public/banner/banner.jpg，换图直接覆盖同名文件即可（支持 jpg/png/webp/gif）
 		position: "center", // Equivalent to object-position, only supports 'top', 'center', 'bottom'. 'center' by default
 		credit: {
 			enable: false, // Display the credit text of the banner image

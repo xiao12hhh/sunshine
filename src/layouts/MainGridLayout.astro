@@ -126,3 +126,15 @@ const mainPanelTop = siteConfig.banner.enable
     </div>
 </div>
 </Layout>
+
+<style is:global>
+  /* 首页 banner 缓慢缩放平移（Ken Burns 动图效果），叠加在外层入场 scale 之上 */
+  #banner img {
+    animation: banner-kenburns 32s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  @keyframes banner-kenburns {
+    0%   { transform: scale(1.0) translate(0, 0); }
+    100% { transform: scale(1.09) translate(-1.2%, -0.8%); }
+  }
+</style>

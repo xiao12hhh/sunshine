@@ -4,9 +4,9 @@ import path from "node:path";
 import { Icon } from "astro-icon/components";
 import I18nKey from "../i18n/i18nKey";
 import { i18n } from "../i18n/translation";
-import { getDir } from "../utils/url-utils";
+import { formatDateToYYYYMMDD } from "../utils/date-utils";
+import { getDir, getCategoryUrl, getTagUrl } from "../utils/url-utils";
 import ImageWrapper from "./misc/ImageWrapper.astro";
-import PostMetadata from "./PostMeta.astro";
 
 interface Props {
 	class?: string;
@@ -28,12 +28,10 @@ const {
 	title,
 	url,
 	published,
-	updated,
 	tags,
 	category,
 	image,
 	description,
-	draft,
 	pinned = false,
 	style,
 } = Astro.props;
@@ -41,80 +39,91 @@ const className = Astro.props.class;
 
 const hasCover = image !== undefined && image !== null && image !== "";
 
-const coverWidth = "28%";
-
 const { remarkPluginFrontmatter } = await entry.render();
 ---
-<div class:list={["card-base flex flex-col-reverse md:flex-col w-full rounded-[var(--radius-large)] overflow-hidden relative", className]} style={style}>
-    <div class:list={["pl-6 md:pl-9 pr-6 md:pr-2 pt-6 md:pt-7 pb-6 relative", {"w-full md:w-[calc(100%_-_52px_-_12px)]": !hasCover, "w-full md:w-[calc(100%_-_var(--coverWidth)_-_12px)]": hasCover}]}>
+
+<div class:list={["card-base flex flex-col md:flex-row w-full rounded-[var(--radius-large)] overflow-hidden relative", className]} style={style}>
+
+    {hasCover && (
+        <a href={url} aria-label={title}
+           class="group relative shrink-0 w-full h-52 md:h-auto md:w-[38%] overflow-hidden active:scale-[0.99]">
+            <div class="absolute inset-0 z-10 transition group-hover:bg-black/30 group-active:bg-black/40 pointer-events-none"></div>
+            <div class="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
+                <Icon name="material-symbols:chevron-right-rounded"
+                      class="transition opacity-0 group-hover:opacity-100 scale-50 group-hover:scale-100 text-white text-5xl">
+                </Icon>
+            </div>
+            <ImageWrapper src={image} basePath={path.join("content/posts/", getDir(entry.id))} alt="Cover Image of the Post"
+                          class="w-full h-full">
+            </ImageWrapper>
+        </a>
+    )}
+
+    <div class="flex-1 min-w-0 flex flex-col gap-3 p-6 md:p-7">
+
+        <!-- 元信息行：分类 · 日期 · 字数 · 阅读时长 -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-black/50 dark:text-white/50">
+            {category && (
+                <a href={getCategoryUrl(category)} aria-label={`View all posts in the ${category} category`}
+                   class="flex items-center gap-1 font-medium text-[var(--primary)] hover:underline whitespace-nowrap">
+                    <Icon name="material-symbols:book-2-outline-rounded" class="text-base"></Icon>
+                    {category}
+                </a>
+            )}
+            <span class="flex items-center gap-1">
+                <Icon name="material-symbols:calendar-today-outline-rounded" class="text-base"></Icon>
+                {formatDateToYYYYMMDD(published)}
+            </span>
+            <span class="flex items-center gap-1">
+                <Icon name="material-symbols:notes-rounded" class="text-base"></Icon>
+                {remarkPluginFrontmatter.words} {i18n(remarkPluginFrontmatter.words === 1 ? I18nKey.wordCount : I18nKey.wordsCount)}
+            </span>
+            <span class="flex items-center gap-1">
+                <Icon name="material-symbols:schedule-outline-rounded" class="text-base"></Icon>
+                {remarkPluginFrontmatter.minutes} {i18n(remarkPluginFrontmatter.minutes === 1 ? I18nKey.minuteCount : I18nKey.minutesCount)}
+            </span>
+        </div>
+
+        <!-- 标题 -->
         <a href={url}
-           class="transition group w-full block font-bold mb-3 text-3xl text-90
-        hover:text-[var(--primary)] dark:hover:text-[var(--primary)]
-        active:text-[var(--title-active)] dark:active:text-[var(--title-active)]
-        before:w-1 before:h-5 before:rounded-md before:bg-[var(--primary)]
-        before:absolute before:top-[35px] before:left-[18px] before:hidden md:before:block
-        ">
+           class="transition w-full block font-bold text-2xl leading-snug
+            text-black/90 dark:text-white/90
+            hover:text-[var(--primary)] dark:hover:text-[var(--primary)]">
             {title}
             {pinned && (
-                <span class="inline-flex items-center gap-1 align-middle ml-2 px-2 py-0.5 rounded-full text-sm
+                <span class="inline-flex items-center gap-1 align-middle ml-2 px-2 py-0.5 rounded-full text-xs
                     bg-[var(--primary)]/10 text-[var(--primary)] font-semibold border border-[var(--primary)]/30">
-                    <Icon class="inline w-4 h-4" name="material-symbols:keep-rounded"></Icon>
+                    <Icon class="inline w-3.5 h-3.5" name="material-symbols:keep-rounded"></Icon>
                     置顶
                 </span>
             )}
-            <Icon class="inline text-[2rem] text-[var(--primary)] md:hidden translate-y-0.5 absolute" name="material-symbols:chevron-right-rounded" ></Icon>
-            <Icon class="text-[var(--primary)] text-[2rem] transition hidden md:inline absolute translate-y-0.5 opacity-0 group-hover:opacity-100 -translate-x-1 group-hover:translate-x-0" name="material-symbols:chevron-right-rounded"></Icon>
         </a>
 
-        <!-- metadata -->
-        <PostMetadata published={published} updated={updated} tags={tags} category={category} hideTagsForMobile={true} hideUpdateDate={true} class="mb-4"></PostMetadata>
-
-        <!-- description -->
-        <div class:list={["transition text-75 mb-3.5 pr-4", {"line-clamp-2 md:line-clamp-1": !description}]}>
-            { description || remarkPluginFrontmatter.excerpt }
+        <!-- 摘要 -->
+        <div class="transition text-black/55 dark:text-white/55 text-sm leading-relaxed line-clamp-2 pr-4">
+            {description || remarkPluginFrontmatter.excerpt}
         </div>
 
-        <!-- word count and read time  -->
-        <div class="text-sm text-black/30 dark:text-white/30 flex gap-4 transition">
-            <div>
-                {remarkPluginFrontmatter.words} {" " + i18n(remarkPluginFrontmatter.words === 1 ? I18nKey.wordCount : I18nKey.wordsCount)}
+        <!-- 标签 pill -->
+        {tags && tags.length > 0 && (
+            <div class="flex flex-wrap gap-2">
+                {tags.map((tag) => (
+                    <a href={getTagUrl(tag)} aria-label={`View all posts with the ${tag.trim()} tag`}
+                       class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium
+                        bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20
+                        hover:bg-[var(--primary)] hover:text-white transition whitespace-nowrap">
+                        {tag.trim()}
+                    </a>
+                ))}
             </div>
-            <div>|</div>
-            <div>
-                {remarkPluginFrontmatter.minutes} {" " + i18n(remarkPluginFrontmatter.minutes === 1 ? I18nKey.minuteCount : I18nKey.minutesCount)}
-            </div>
-        </div>
+        )}
 
+        <!-- more -->
+        <a href={url} class="self-end inline-flex items-center gap-1 text-sm font-medium text-[var(--primary)] hover:underline">
+            more
+            <Icon name="material-symbols:chevron-right-rounded" class="text-base"></Icon>
+        </a>
     </div>
-
-    {hasCover && <a href={url} aria-label={title}
-                    class:list={["group",
-                        "max-h-[20vh] md:max-h-none mx-4 mt-4 -mb-2 md:mb-0 md:mx-0 md:mt-0",
-                        "md:w-[var(--coverWidth)] relative md:absolute md:top-3 md:bottom-3 md:right-3 rounded-xl overflow-hidden active:scale-95"
-                    ]} >
-        <div class="absolute pointer-events-none z-10 w-full h-full group-hover:bg-black/30 group-active:bg-black/50 transition"></div>
-        <div class="absolute pointer-events-none z-20 w-full h-full flex items-center justify-center ">
-            <Icon name="material-symbols:chevron-right-rounded"
-                  class="transition opacity-0 group-hover:opacity-100 scale-50 group-hover:scale-100 text-white text-5xl">
-            </Icon>
-        </div>
-        <ImageWrapper src={image} basePath={path.join("content/posts/", getDir(entry.id))} alt="Cover Image of the Post"
-                  class="w-full h-full">
-        </ImageWrapper>
-    </a>}
-
-    {!hasCover &&
-        <a href={url} aria-label={title} class="!hidden md:!flex btn-regular w-[3.25rem]
-         absolute right-3 top-3 bottom-3 rounded-xl bg-[var(--enter-btn-bg)]
-         hover:bg-[var(--enter-btn-bg-hover)] active:bg-[var(--enter-btn-bg-active)] active:scale-95
-        ">
-            <Icon name="material-symbols:chevron-right-rounded"
-                  class="transition text-[var(--primary)] text-4xl mx-auto">
-            </Icon>
-        </a>
-    }
 </div>
-<div class="transition border-t-[1px] border-dashed mx-6 border-black/10 dark:border-white/[0.15] last:border-t-0 md:hidden"></div>
 
-<style define:vars={{coverWidth}}>
-</style>
+<div class="transition border-t-[1px] border-dashed mx-6 border-black/10 dark:border-white/[0.15] last:border-t-0 md:hidden"></div>
