@@ -1,0 +1,54 @@
+---
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { url } from "../utils/url-utils";
+
+const games = [
+	{
+		name: "霓虹疾驰 Neon Dash",
+		emoji: "🏎️",
+		desc: "三车道假 3D 无尽跑酷，键盘 ←→ 空格 ↓ 操作，最高分自动存档",
+		tag: "跑酷",
+		href: url("/neondash/"),
+	},
+];
+---
+
+<MainGridLayout title="小游戏" description="Sunshine 的小游戏合集，浏览器里直接玩，无需下载安装">
+	<div class="flex flex-col gap-5 onload-animation">
+		<!-- 顶部说明 -->
+		<div class="card-base px-6 py-4 flex items-center gap-3">
+			<span class="w-1 h-5 rounded-md bg-[var(--primary)]"></span>
+			<div>
+				<div class="font-bold text-lg text-neutral-900 dark:text-neutral-100">小游戏大厅</div>
+				<div class="text-sm text-neutral-600 dark:text-neutral-400">点开一个，直接在浏览器里玩，无需下载安装</div>
+			</div>
+		</div>
+
+		<!-- 游戏卡片网格 -->
+		<div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+			{games.map((g) => (
+				<a href={g.href} class="game-card card-base group relative flex flex-col gap-3 p-6">
+					<div class="text-4xl">{g.emoji}</div>
+					<div class="font-bold text-lg text-neutral-900 dark:text-neutral-100 transition-colors group-hover:text-[var(--primary)]">{g.name}</div>
+					<div class="text-sm text-neutral-600 dark:text-neutral-400">{g.desc}</div>
+					<div class="mt-1 flex items-center gap-2">
+						<span class="text-xs px-2 py-0.5 rounded-full bg-[var(--btn-regular-bg)] text-[var(--btn-content)]">{g.tag}</span>
+						<span class="text-xs text-neutral-500 dark:text-neutral-500 transition-transform group-hover:translate-x-1">进入游戏 →</span>
+					</div>
+				</a>
+			))}
+		</div>
+	</div>
+</MainGridLayout>
+
+<style is:global>
+	.game-card {
+		border: 1px solid transparent;
+		transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
+	}
+	.game-card:hover {
+		border-color: rgba(56, 189, 248, 0.45);
+		box-shadow: 0 0 20px rgba(56, 189, 248, 0.2), 0 0 42px rgba(168, 85, 247, 0.16);
+		transform: translateY(-3px);
+	}
+</style>

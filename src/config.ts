@@ -51,7 +51,7 @@ export const navBarConfig: NavBarConfig = {
 		},
 		{
 			name: "小游戏",
-			url: "/neondash/",
+			url: "/games/",
 			external: false,
 		},
 		// 想加自己的链接就照下面这个格式写（external: true 表示新标签打开）

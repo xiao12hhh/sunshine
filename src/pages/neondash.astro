@@ -1,5 +1,9 @@
 ---
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { Icon } from "astro-icon/components";
+
+// 用 BASE_URL 拼接游戏路径，本地开发与部署到 /sunshine/ 子路径都能正确加载
+const gameUrl = `${import.meta.env.BASE_URL}games/play/`;
 ---
 
 <MainGridLayout title="霓虹疾驰 Neon Dash" description="在浏览器里直接玩的霓虹风格三车道跑酷小游戏，无需下载安装">
@@ -13,19 +17,39 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
 			<span>· 三车道假 3D · 无尽跑酷 · 键盘 ←→ 空格 ↓ 操作 · 最高分自动存档</span>
 		</div>
 
-		<!-- 游戏 iframe（自适应宽度 16:9） -->
+		<!-- 游戏外壳：磨砂玻璃 + 霓虹渐变微光边框 -->
 		<div class="w-full flex justify-center">
-			<div
-				class="card-base overflow-hidden w-full max-w-[1280px]"
-				style="aspect-ratio: 16 / 9;"
-			>
-<iframe
-                    src="games/play/?v=999"
-                    title="霓虹疾驰 Neon Dash"
-                    class="w-full h-full border-0 bg-black"
-                    loading="lazy"
-                    allow="autoplay; fullscreen; gamepad"
-                ></iframe>
+			<div class="game-shell w-full max-w-[1280px]">
+				<!-- 霓虹工具栏 -->
+				<div class="game-toolbar">
+					<div class="game-toolbar-title">
+						<span class="game-toolbar-dot"></span>
+						<span>霓虹疾驰 Neon Dash</span>
+					</div>
+					<div class="game-toolbar-btns">
+						<button id="btn-reload" type="button" class="game-toolbar-btn" aria-label="刷新重开">
+							<Icon name="material-symbols:refresh-rounded" class="w-4 h-4"></Icon>
+							<span>刷新重开</span>
+						</button>
+						<button id="btn-fullscreen" type="button" class="game-toolbar-btn" aria-label="全屏沉浸游玩">
+							<Icon name="material-symbols:fullscreen-rounded" class="w-4 h-4"></Icon>
+							<span>全屏</span>
+						</button>
+					</div>
+				</div>
+
+				<!-- iframe 游戏框 -->
+				<div id="game-frame" class="game-frame">
+					<iframe
+						id="game-iframe"
+						src={gameUrl}
+						title="霓虹疾驰 Neon Dash"
+						class="w-full h-full border-0 bg-black"
+						loading="lazy"
+						allow="autoplay; fullscreen; gamepad"
+						allowfullscreen
+					></iframe>
+				</div>
 			</div>
 		</div>
 
@@ -46,3 +70,128 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
 		</div>
 	</div>
 </MainGridLayout>
+
+<style is:global>
+	/* 游戏外壳：暗色磨砂玻璃 + 霓虹渐变微光边框（游戏本身深色，故外壳恒为深色） */
+	.game-shell {
+		border-radius: var(--radius-large);
+		overflow: hidden;
+		border: 1px solid transparent;
+		background:
+			linear-gradient(rgba(10, 15, 28, 0.6), rgba(10, 15, 28, 0.6)) padding-box,
+			linear-gradient(135deg, rgba(56, 189, 248, 0.5), rgba(168, 85, 247, 0.5)) border-box;
+		-webkit-backdrop-filter: blur(10px);
+		backdrop-filter: blur(10px);
+		box-shadow: 0 0 24px rgba(56, 189, 248, 0.14), 0 0 48px rgba(168, 85, 247, 0.12);
+	}
+
+	/* 霓虹工具栏 */
+	.game-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.6rem 0.9rem;
+		border-bottom: 1px solid rgba(56, 189, 248, 0.18);
+	}
+	.game-toolbar-title {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-weight: 600;
+		font-size: 0.9rem;
+		color: #e5e7eb;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.game-toolbar-dot {
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 9999px;
+		flex: none;
+		background: linear-gradient(135deg, #38bdf8, #a855f7);
+		box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+	}
+	.game-toolbar-btns {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex: none;
+	}
+	.game-toolbar-btn {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.35rem 0.7rem;
+		font-size: 0.8rem;
+		border-radius: 0.5rem;
+		border: 1px solid rgba(56, 189, 248, 0.35);
+		color: #dbeafe;
+		background: rgba(56, 189, 248, 0.08);
+		cursor: pointer;
+		transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+	}
+	.game-toolbar-btn:hover {
+		border-color: rgba(56, 189, 248, 0.7);
+		background: rgba(56, 189, 248, 0.16);
+		box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+		color: #7dd3fc;
+	}
+
+	/* iframe 游戏框：桌面 min 600px 高、16:9 宽高比；移动端自适应 */
+	.game-frame {
+		position: relative;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		overflow: hidden;
+	}
+	@media (min-width: 1024px) {
+		.game-frame {
+			min-height: 600px;
+		}
+	}
+	.game-frame iframe {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		border: 0;
+		/* 防止点击/触摸游戏时触发外部页面意外滚动 */
+		touch-action: none;
+		overscroll-behavior: contain;
+	}
+</style>
+
+<script>
+	// 事件委托 + 去重保护，兼容 Swup 页面切换
+	if (!window.__gameToolbarBound) {
+		window.__gameToolbarBound = true;
+
+		document.addEventListener("click", (event) => {
+			const target = event.target as Element | null;
+			if (!target) return;
+
+			// 刷新重开：重载 iframe
+			if (target.closest("#btn-reload")) {
+				const iframe = document.getElementById("game-iframe") as HTMLIFrameElement | null;
+				if (iframe) {
+					iframe.src = iframe.src;
+				}
+				return;
+			}
+
+			// 全屏沉浸游玩：切换 game-frame 的全屏状态
+			if (target.closest("#btn-fullscreen")) {
+				const frame = document.getElementById("game-frame");
+				if (!frame) return;
+				if (document.fullscreenElement) {
+					document.exitFullscreen();
+				} else {
+					frame.requestFullscreen?.();
+				}
+				return;
+			}
+		});
+	}
+</script>
