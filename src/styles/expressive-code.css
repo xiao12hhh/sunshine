@@ -1,9 +1,50 @@
 .expressive-code {
     .frame {
         @apply !shadow-none;
+        transition: border-color 0.3s ease, box-shadow 0.3s ease;
     }
 
     .title {
         font-family: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     }
+}
+
+/* ===== 暗色微光代码块：半透明深空玻璃 + 霓虹描边 ===== */
+html.dark .expressive-code .frame {
+    background: rgba(10, 15, 28, 0.82);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    overflow: hidden;
+}
+
+/* 让代码区背景透明，backdrop-filter 的玻璃质感才能透出 */
+html.dark .expressive-code .frame pre {
+    background: transparent !important;
+}
+
+/* hover：边框平滑过渡为更亮的电光青 / 星云紫微光 */
+html.dark .expressive-code .frame:hover {
+    border-color: rgba(56, 189, 248, 0.6);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.25), 0 0 42px rgba(168, 85, 247, 0.22) !important;
+}
+
+/* 复制按钮：霓虹描边 + 悬浮发光 */
+.expressive-code .frame .copy-btn {
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.12);
+}
+.expressive-code .frame:hover .copy-btn {
+    border-color: rgba(56, 189, 248, 0.7);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.5), 0 0 26px rgba(168, 85, 247, 0.35);
+}
+
+/* 语言标签：霓虹微光 */
+html.dark .expressive-code pre[data-language]::before {
+    color: #67e8f9 !important;
+    background: rgba(10, 15, 28, 0.72) !important;
+    border: 1px solid rgba(56, 189, 248, 0.3) !important;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.2) !important;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
 }
