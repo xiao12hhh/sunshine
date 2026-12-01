@@ -4,7 +4,7 @@
 const videoSrc = `${import.meta.env.BASE_URL}intro/intro.mp4`;
 ---
 
-<div id="intro-screen">
+<div id="intro-screen" class="intro-hidden">
   <video class="intro-video" src={videoSrc} autoplay muted loop playsinline preload="auto"></video>
   <div class="intro-shade"></div>
   <div class="intro-text">
@@ -28,11 +28,14 @@ const videoSrc = `${import.meta.env.BASE_URL}intro/intro.mp4`;
     user-select: none;
     -webkit-user-select: none;
     touch-action: none;
-    transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1), opacity 0.7s ease;
+    transition: transform 0.5s cubic-bezier(0.7, 0, 0.2, 1), opacity 0.5s ease;
+  }
+  #intro-screen.intro-hidden {
+    display: none;
   }
   #intro-screen.intro-leave {
     transform: translateY(-100%);
-    opacity: 0.85;
+    opacity: 0;
     pointer-events: none;
   }
   .intro-video {
@@ -108,6 +111,16 @@ const videoSrc = `${import.meta.env.BASE_URL}intro/intro.mp4`;
     const screen = document.getElementById('intro-screen');
     if (!screen) return;
 
+    // 同一会话内已进入过主页 → 直接跳过开屏，避免从详情页/归档页返回时再次被遮挡
+    let dismissed = false;
+    try {
+      dismissed = sessionStorage.getItem('sunshine_hero_dismissed') === 'true';
+    } catch (_) {}
+    if (dismissed) {
+      screen.remove();
+      return;
+    }
+
     // 关键：把开场屏移到 body 顶层，脱离带 transform 的祖先（Fuwari 的 onload-animation 会保留
     // translateY 的 transform，导致 fixed 定位相对祖先而非视口，宽度被压缩）。
     const stale = document.body.querySelector('#intro-screen');
@@ -116,6 +129,9 @@ const videoSrc = `${import.meta.env.BASE_URL}intro/intro.mp4`;
       document.body.appendChild(screen);
     }
 
+    // 显示开场屏
+    screen.classList.remove('intro-hidden');
+
     let entered = false;
     let startX = 0, startY = 0, startT = 0, longTimer: number | undefined;
 
@@ -123,8 +139,11 @@ const videoSrc = `${import.meta.env.BASE_URL}intro/intro.mp4`;
       if (entered) return;
       entered = true;
       if (longTimer) clearTimeout(longTimer);
+      try {
+        sessionStorage.setItem('sunshine_hero_dismissed', 'true');
+      } catch (_) {}
       screen!.classList.add('intro-leave');
-      setTimeout(() => screen!.remove(), 750);
+      setTimeout(() => screen!.remove(), 550);
     }
 
     screen.addEventListener('pointerdown', (e) => {

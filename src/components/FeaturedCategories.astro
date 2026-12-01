@@ -1,0 +1,236 @@
+---
+import { Icon } from "astro-icon/components";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { getSortedPosts } from "@utils/content-utils";
+import { getCategoryUrl, getPostUrlBySlug } from "@utils/url-utils";
+
+interface Props {
+	class?: string;
+	style?: string;
+}
+const className = Astro.props.class;
+const style = Astro.props.style;
+
+interface FeaturedCategory {
+	name: string;
+	count: number;
+	url: string;
+	recent: { slug: string; title: string; url: string }[];
+}
+
+// 读取全部文章，按分类聚合，取文章数最多的前 4 个分类
+const posts = await getSortedPosts();
+const catMap = new Map<string, { count: number; recent: { slug: string; title: string }[] }>();
+for (const post of posts) {
+	const name =
+		post.data.category && post.data.category.trim()
+			? post.data.category.trim()
+			: i18n(I18nKey.uncategorized);
+	const cur = catMap.get(name) ?? { count: 0, recent: [] };
+	cur.count += 1;
+	if (cur.recent.length < 4) {
+		cur.recent.push({ slug: post.slug, title: post.data.title });
+	}
+	catMap.set(name, cur);
+}
+
+const featured: FeaturedCategory[] = [...catMap.entries()]
+	.sort((a, b) => b[1].count - a[1].count)
+	.slice(0, 4)
+	.map(([name, v]) => ({
+		name,
+		count: v.count,
+		url: getCategoryUrl(name),
+		recent: v.recent.map((r) => ({
+			slug: r.slug,
+			title: r.title,
+			url: getPostUrlBySlug(r.slug),
+		})),
+	}));
+---
+
+<section class:list={["featured-categories", className]} style={style}>
+	<div
+		class="font-bold transition text-lg text-neutral-900 dark:text-neutral-100 relative ml-8 mb-5
+        before:w-1 before:h-4 before:rounded-md before:bg-[var(--primary)]
+        before:absolute before:left-[-16px] before:top-[5.5px]"
+	>
+		精选分类
+	</div>
+
+	<div class="fc-grid">
+		{featured.map((cat) => (
+			<div class="fc-card">
+				<div class="fc-inner">
+					<!-- 正面：分类名 + 文章数 -->
+					<div class="fc-face fc-front">
+						<div class="fc-deco"></div>
+						<div class="fc-name">{cat.name}</div>
+						<div class="fc-count">{cat.count} 篇文章</div>
+						<div class="fc-flip-tip">HOVER 翻转</div>
+					</div>
+
+					<!-- 背面：最新 4 篇 + more -->
+					<div class="fc-face fc-back">
+						<div class="fc-back-title">最新文章</div>
+						<ul class="fc-list">
+							{cat.recent.map((r) => (
+								<li>
+									<a href={r.url} title={r.title}>{r.title}</a>
+								</li>
+							))}
+						</ul>
+						<a href={cat.url} class="fc-more">
+							more
+							<Icon name="material-symbols:chevron-right-rounded" class="w-4 h-4"></Icon>
+						</a>
+					</div>
+				</div>
+			</div>
+		))}
+	</div>
+</section>
+
+<style is:global>
+	.featured-categories {
+		margin-top: 1.5rem;
+	}
+	.fc-grid {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 16px;
+	}
+	@media (max-width: 1024px) {
+		.fc-grid { grid-template-columns: repeat(2, 1fr); }
+	}
+	@media (max-width: 640px) {
+		.fc-grid { grid-template-columns: 1fr; }
+	}
+
+	.fc-card {
+		perspective: 1200px;
+		height: 208px;
+	}
+	.fc-inner {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		transform-style: preserve-3d;
+		transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.fc-card:hover .fc-inner {
+		transform: rotateY(180deg);
+	}
+	.fc-face {
+		position: absolute;
+		inset: 0;
+		backface-visibility: hidden;
+		-webkit-backface-visibility: hidden;
+		border-radius: 14px;
+		border: 1px solid transparent;
+		background:
+			linear-gradient(rgba(22, 28, 48, 0.72), rgba(22, 28, 48, 0.72)) padding-box,
+			linear-gradient(135deg, rgba(56, 189, 248, 0.55), rgba(168, 85, 247, 0.55)) border-box;
+		backdrop-filter: blur(12px);
+		-webkit-backdrop-filter: blur(12px);
+		overflow: hidden;
+	}
+	.fc-back {
+		transform: rotateY(180deg);
+	}
+
+	/* 正面 */
+	.fc-front {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+	}
+	.fc-deco {
+		position: absolute;
+		top: -46px;
+		right: -46px;
+		width: 170px;
+		height: 170px;
+		border-radius: 50%;
+		background: radial-gradient(
+			circle at center,
+			rgba(56, 189, 248, 0.38),
+			rgba(168, 85, 247, 0.16) 58%,
+			transparent 75%
+		);
+		filter: blur(6px);
+		pointer-events: none;
+	}
+	.fc-name {
+		font-size: 1.3rem;
+		font-weight: 700;
+		color: #eaf2ff;
+		letter-spacing: 0.02em;
+		text-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+	}
+	.fc-count {
+		font-size: 0.8rem;
+		color: rgba(150, 170, 210, 0.9);
+		letter-spacing: 0.05em;
+	}
+	.fc-flip-tip {
+		position: absolute;
+		bottom: 12px;
+		font-size: 0.66rem;
+		letter-spacing: 0.14em;
+		color: rgba(150, 170, 210, 0.55);
+	}
+
+	/* 背面 */
+	.fc-back {
+		display: flex;
+		flex-direction: column;
+		padding: 16px;
+		gap: 8px;
+	}
+	.fc-back-title {
+		font-size: 0.78rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		color: #9ad8ff;
+	}
+	.fc-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		flex: 1;
+	}
+	.fc-list a {
+		display: block;
+		font-size: 0.82rem;
+		line-height: 1.5;
+		color: rgba(220, 230, 250, 0.85);
+		text-decoration: none;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		transition: color 0.2s;
+	}
+	.fc-list a:hover {
+		color: #38bdf8;
+	}
+	.fc-more {
+		align-self: flex-end;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font-size: 0.8rem;
+		font-weight: 600;
+		color: #38bdf8;
+		text-decoration: none;
+	}
+	.fc-more:hover {
+		text-decoration: underline;
+	}
+</style>
