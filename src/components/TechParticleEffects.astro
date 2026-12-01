@@ -1,0 +1,383 @@
+---
+// src/components/TechParticleEffects.astro
+// 包含：多层景深科技粒子、鼠标引力连线、点击烟花爆发、长按黑洞聚能、Fuwari 卡片霓虹探照灯光效
+---
+
+<canvas id="sunshine-fx-canvas"></canvas>
+
+<style is:global>
+  /* 粒子画布：固定全屏且不遮挡页面点击 */
+  #sunshine-fx-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* 增强 Fuwari 默认卡片（.card-base）的霓虹磨砂与探照灯边框质感 */
+  .card-base {
+    position: relative;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.3s ease,
+                border-color 0.3s ease !important;
+  }
+
+  /* 暗色模式下的霓虹光晕与鼠标跟随高光 */
+  :root.dark .card-base {
+    background: rgba(15, 20, 35, 0.72) !important;
+    border: 1px solid rgba(56, 189, 248, 0.18) !important;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35),
+                inset 0 0 20px rgba(56, 189, 248, 0.04);
+  }
+
+  :root.dark .card-base:hover {
+    border-color: rgba(56, 189, 248, 0.45) !important;
+    box-shadow: 0 12px 36px rgba(14, 165, 233, 0.18),
+                0 0 18px rgba(168, 85, 247, 0.14);
+  }
+
+  /* 卡片表面鼠标探照灯光斑 */
+  .card-base::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    background: radial-gradient(
+      420px circle at var(--fx-x, -500px) var(--fx-y, -500px),
+      rgba(56, 189, 248, 0.14),
+      rgba(168, 85, 247, 0.06) 45%,
+      transparent 75%
+    );
+    z-index: 2;
+  }
+
+  .card-base:hover::before {
+    opacity: 1;
+  }
+</style>
+
+<script>
+  function initSunshineParticles() {
+    const canvas = document.getElementById('sunshine-fx-canvas') as HTMLCanvasElement | null;
+    if (!canvas || canvas.dataset.initialized === 'true') return;
+    canvas.dataset.initialized = 'true';
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    // 霓虹极光四色板：电光青、星云紫、琥珀金、霓虹洋红
+    const PALETTE = ['#38bdf8', '#a855f7', '#fbbf24', '#f43f5e'];
+    const PARTICLE_COUNT = Math.min(150, Math.floor((width * height) / 11000));
+
+    const pointer = {
+      x: -9999,
+      y: -9999,
+      isDown: false,
+      charge: 0,
+      trail: [] as { x: number; y: number; color: string; alpha: number }[],
+    };
+
+    interface Particle {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      size: number;
+      depth: number;
+      color: string;
+      alpha: number;
+      pulse: number;
+    }
+
+    interface Spark {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      size: number;
+      color: string;
+      life: number;
+      maxLife: number;
+    }
+
+    interface Shockwave {
+      x: number;
+      y: number;
+      radius: number;
+      maxRadius: number;
+      color: string;
+      alpha: number;
+    }
+
+    const particles: Particle[] = [];
+    const sparks: Spark[] = [];
+    const waves: Shockwave[] = [];
+
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const depth = 0.4 + Math.random() * 0.9;
+      particles.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.65 * depth,
+        vy: (Math.random() - 0.5) * 0.65 * depth,
+        size: (1.2 + Math.random() * 2.2) * depth,
+        depth,
+        color: PALETTE[i % PALETTE.length],
+        alpha: 0.35 + Math.random() * 0.55,
+        pulse: Math.random() * Math.PI * 2,
+      });
+    }
+
+    function triggerBurst(x: number, y: number, power = 1) {
+      // 1. 三重霓虹扩散冲击波
+      for (let r = 0; r < 3; r++) {
+        waves.push({
+          x,
+          y,
+          radius: 6 + r * 10,
+          maxRadius: (130 + r * 45) * power,
+          color: PALETTE[r % PALETTE.length],
+          alpha: 0.85,
+        });
+      }
+
+      // 2. 烟花星屑爆发
+      const sparkCount = Math.floor(28 * power);
+      for (let i = 0; i < sparkCount; i++) {
+        const angle = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.3;
+        const speed = (2.2 + Math.random() * 5.2) * power;
+        sparks.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 1.6 + Math.random() * 2.2,
+          color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
+          life: 0,
+          maxLife: 38 + Math.random() * 24,
+        });
+      }
+
+      // 3. 震荡弹开周围背景粒子
+      for (const p of particles) {
+        const dx = p.x - x;
+        const dy = p.y - y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0 && dist < 180 * power) {
+          const force = ((180 * power - dist) / (180 * power)) * 6.5 * power;
+          p.vx += (dx / dist) * force;
+          p.vy += (dy / dist) * force;
+        }
+      }
+    }
+
+    // 监听全屏鼠标移动（兼顾粒子连线 + 卡片探照灯坐标）
+    window.addEventListener('mousemove', (e) => {
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+
+      pointer.trail.push({
+        x: e.clientX,
+        y: e.clientY,
+        color: PALETTE[Math.floor(Date.now() / 300) % PALETTE.length],
+        alpha: 0.75,
+      });
+      if (pointer.trail.length > 18) pointer.trail.shift();
+
+      const card = (e.target as HTMLElement | null)?.closest('.card-base') as HTMLElement | null;
+      if (card) {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--fx-x', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--fx-y', `${e.clientY - rect.top}px`);
+      }
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      if (e.button === 0) {
+        pointer.isDown = true;
+        pointer.charge = 0;
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0 && pointer.isDown) {
+        const releasePower = 1 + Math.min(pointer.charge, 1.2);
+        triggerBurst(e.clientX, e.clientY, releasePower);
+        pointer.isDown = false;
+        pointer.charge = 0;
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    });
+
+    function render() {
+      ctx!.clearRect(0, 0, width, height);
+
+      // 彗星拖尾
+      for (let i = 0; i < pointer.trail.length; i++) {
+        const t = pointer.trail[i];
+        t.alpha *= 0.9;
+        ctx!.beginPath();
+        ctx!.arc(t.x, t.y, (i / pointer.trail.length) * 3.5, 0, Math.PI * 2);
+        ctx!.fillStyle = t.color;
+        ctx!.globalAlpha = t.alpha;
+        ctx!.fill();
+      }
+
+      // 长按黑洞聚能光环
+      if (pointer.isDown && pointer.x > 0) {
+        pointer.charge = Math.min(pointer.charge + 0.025, 1.2);
+        const r = 18 + pointer.charge * 36;
+        ctx!.beginPath();
+        ctx!.arc(pointer.x, pointer.y, r, 0, Math.PI * 2);
+        ctx!.strokeStyle = '#38bdf8';
+        ctx!.lineWidth = 2;
+        ctx!.globalAlpha = 0.55;
+        ctx!.stroke();
+      }
+
+      // 更新与绘制主粒子
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.pulse += 0.04;
+
+        // 鼠标引力 / 黑洞吸积
+        const dx = pointer.x - p.x;
+        const dy = pointer.y - p.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < 170 && dist > 1) {
+          if (pointer.isDown) {
+            // 长按时螺旋向指针聚拢
+            p.vx += (dx / dist) * 0.35 - (dy / dist) * 0.22;
+            p.vy += (dy / dist) * 0.35 + (dx / dist) * 0.22;
+          } else {
+            // 悬停时温和磁力连线 + 脉冲光点
+            const lineAlpha = (1 - dist / 170) * 0.55;
+            ctx!.beginPath();
+            ctx!.moveTo(p.x, p.y);
+            ctx!.lineTo(pointer.x, pointer.y);
+            ctx!.strokeStyle = p.color;
+            ctx!.lineWidth = 1.1;
+            ctx!.globalAlpha = lineAlpha;
+            ctx!.stroke();
+          }
+        }
+
+        // 粒子间近距离网格连线
+        for (let j = i + 1; j < particles.length; j++) {
+          const p2 = particles[j];
+          const d2 = Math.hypot(p.x - p2.x, p.y - p2.y);
+          if (d2 < 105) {
+            ctx!.beginPath();
+            ctx!.moveTo(p.x, p.y);
+            ctx!.lineTo(p2.x, p2.y);
+            ctx!.strokeStyle = p.color;
+            ctx!.lineWidth = 0.65;
+            ctx!.globalAlpha = (1 - d2 / 105) * 0.24;
+            ctx!.stroke();
+          }
+        }
+
+        // 速度阻尼与边界回环
+        p.vx *= 0.97;
+        p.vy *= 0.97;
+        if (Math.abs(p.vx) < 0.25) p.vx += (Math.random() - 0.5) * 0.08;
+        if (Math.abs(p.vy) < 0.25) p.vy += (Math.random() - 0.5) * 0.08;
+
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < -10) p.x = width + 10;
+        if (p.x > width + 10) p.x = -10;
+        if (p.y < -10) p.y = height + 10;
+        if (p.y > height + 10) p.y = -10;
+
+        // 绘制发光粒子核心
+        const glowSize = p.size + Math.sin(p.pulse) * 0.5;
+        ctx!.beginPath();
+        ctx!.arc(p.x, p.y, Math.max(0.6, glowSize), 0, Math.PI * 2);
+        ctx!.fillStyle = p.color;
+        ctx!.globalAlpha = p.alpha;
+        ctx!.shadowBlur = 10;
+        ctx!.shadowColor = p.color;
+        ctx!.fill();
+        ctx!.shadowBlur = 0;
+      }
+
+      // 绘制点击烟花星屑
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.life++;
+        s.vy += 0.08; // 轻微重力下落
+        s.vx *= 0.96;
+        s.vy *= 0.96;
+        s.x += s.vx;
+        s.y += s.vy;
+
+        const progress = s.life / s.maxLife;
+        if (progress >= 1) {
+          sparks.splice(i, 1);
+          continue;
+        }
+
+        ctx!.beginPath();
+        ctx!.arc(s.x, s.y, s.size * (1 - progress * 0.5), 0, Math.PI * 2);
+        ctx!.fillStyle = s.color;
+        ctx!.globalAlpha = 1 - progress;
+        ctx!.shadowBlur = 12;
+        ctx!.shadowColor = s.color;
+        ctx!.fill();
+        ctx!.shadowBlur = 0;
+      }
+
+      // 绘制点击冲击波圆环
+      for (let i = waves.length - 1; i >= 0; i--) {
+        const w = waves[i];
+        w.radius += (w.maxRadius - w.radius) * 0.12;
+        w.alpha *= 0.91;
+
+        if (w.alpha < 0.02) {
+          waves.splice(i, 1);
+          continue;
+        }
+
+        ctx!.beginPath();
+        ctx!.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
+        ctx!.strokeStyle = w.color;
+        ctx!.lineWidth = 2;
+        ctx!.globalAlpha = w.alpha;
+        ctx!.stroke();
+      }
+
+      ctx!.globalAlpha = 1;
+      requestAnimationFrame(render);
+    }
+
+    render();
+  }
+
+  // 首次加载立即初始化；Fuwari 用 Swup 做 SPA 路由，切换页面时 canvas 常驻，
+  // 这里再挂 swup 事件作为兜底（去重保护），确保万无一失。
+  initSunshineParticles();
+  const swup = (window as any).swup;
+  if (swup?.hooks) {
+    swup.hooks.on('page:view', initSunshineParticles);
+  }
+  document.addEventListener('swup:enable', () => {
+    const s = (window as any).swup;
+    s?.hooks?.on?.('page:view', initSunshineParticles);
+  });
+</script>
