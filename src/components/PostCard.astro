@@ -21,6 +21,7 @@ interface Props {
 	description: string;
 	draft: boolean;
 	pinned?: boolean;
+	flip?: boolean;
 	style: string;
 }
 const {
@@ -33,6 +34,7 @@ const {
 	image,
 	description,
 	pinned = false,
+	flip = false,
 	style,
 } = Astro.props;
 const className = Astro.props.class;
@@ -42,7 +44,7 @@ const hasCover = image !== undefined && image !== null && image !== "";
 const { remarkPluginFrontmatter } = await entry.render();
 ---
 
-<div class:list={["card-base flex flex-col md:flex-row w-full rounded-[var(--radius-large)] overflow-hidden relative", className]} style={style}>
+<div class:list={["card-base flex flex-col md:flex-row w-full rounded-[var(--radius-large)] overflow-hidden relative", {"md:flex-row-reverse": flip}, className]} style={style}>
 
     {hasCover && (
         <a href={url} aria-label={title}
