@@ -15,7 +15,7 @@ const statusLabel: Record<string, string> = {
 ---
 
 <MainGridLayout title="星际游戏大厅" description="暗色深空科技风的浏览器小游戏合集，无需下载安装，点开即玩">
-	<div class="arcade-root flex flex-col gap-5 onload-animation">
+	<div class="arcade-root flex flex-col gap-5 onload-animation" data-arcade-wide="true">
 		<!-- 顶部标题说明条 -->
 		<div class="card-base px-6 py-4 flex items-center gap-3">
 			<span class="w-1 h-5 rounded-md bg-gradient-to-b from-[#38bdf8] to-[#a855f7]"></span>
@@ -47,8 +47,9 @@ const statusLabel: Record<string, string> = {
 							<div class="game-cover-emoji text-5xl drop-shadow-[0_0_18px_rgba(0,0,0,0.35)]">{g.emoji}</div>
 							<!-- 状态呼吸灯徽章 -->
 							<span class:list={["game-status", `game-status-${g.status.toLowerCase()}`]}>{statusLabel[g.status] ?? g.status}</span>
-							<!-- 正在运行徽章 -->
+							<!-- 运行状态徽章（排他：PLAYING 仅当前运行卡片显示，其余显示 READY） -->
 							<span class="game-playing-badge">PLAYING</span>
+							<span class="game-ready-badge">READY</span>
 						</div>
 						<!-- 信息区 -->
 						<div class="flex flex-col gap-1.5 px-4 pb-4 -mt-1">
@@ -149,6 +150,13 @@ const statusLabel: Record<string, string> = {
 </MainGridLayout>
 
 <style is:global>
+	/* ===== 宽屏居中容器（配合 MainGridLayout 的 :has 单栏布局）===== */
+	.arcade-root {
+		width: 100%;
+		max-width: 1200px;
+		margin: 0 auto;
+	}
+
 	/* ===== 顶部呼吸灯 ===== */
 	.arcade-pulse {
 		display: inline-block;
@@ -212,8 +220,9 @@ const statusLabel: Record<string, string> = {
 		50% { box-shadow: 0 0 0 5px rgba(255, 255, 255, 0); }
 	}
 
-	/* 正在运行徽章（默认隐藏，is-playing 时显示） */
-	.game-playing-badge {
+	/* 运行状态徽章（严格排他：display 切换，避免 opacity/hidden 冲突导致重复显示） */
+	.game-playing-badge,
+	.game-ready-badge {
 		position: absolute;
 		top: 0.6rem;
 		right: 0.6rem;
@@ -222,16 +231,35 @@ const statusLabel: Record<string, string> = {
 		letter-spacing: 0.08em;
 		padding: 0.18rem 0.5rem;
 		border-radius: 9999px;
+		line-height: 1.4;
+	}
+	/* PLAYING：霓虹呼吸光效，默认隐藏 */
+	.game-playing-badge {
+		display: none;
 		color: #e0f2fe;
 		background: rgba(56, 189, 248, 0.85);
-		box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
-		opacity: 0;
-		transform: scale(0.85);
-		transition: opacity 0.25s ease, transform 0.25s ease;
+		animation: playing-breathe 1.8s ease-in-out infinite;
 	}
+	/* READY：低饱和度待命，默认显示 */
+	.game-ready-badge {
+		display: inline-flex;
+		align-items: center;
+		color: #94a3b8;
+		background: rgba(148, 163, 184, 0.14);
+		border: 1px solid rgba(148, 163, 184, 0.32);
+		backdrop-filter: blur(4px);
+	}
+	/* 排他切换：仅 is-playing 卡片显示 PLAYING，隐藏 READY */
 	.game-card.is-playing .game-playing-badge {
-		opacity: 1;
-		transform: scale(1);
+		display: inline-flex;
+		align-items: center;
+	}
+	.game-card.is-playing .game-ready-badge {
+		display: none;
+	}
+	@keyframes playing-breathe {
+		0%, 100% { box-shadow: 0 0 8px rgba(56, 189, 248, 0.45); }
+		50% { box-shadow: 0 0 22px rgba(56, 189, 248, 0.9); }
 	}
 
 	/* ===== 大厅收起/展开 ===== */
@@ -574,5 +602,15 @@ const statusLabel: Record<string, string> = {
 			const s = window.swup;
 			s?.hooks?.on?.("visit:start", cleanup);
 		});
+
+		// 宽屏布局兜底：body 加 arcade-wide 类（:has 选择器不支持时的后备方案）
+		function syncWideLayout() {
+			const isArcade = !!document.querySelector('[data-arcade-wide="true"]');
+			document.body.classList.toggle('arcade-wide', isArcade);
+		}
+		syncWideLayout();
+		if (swup?.hooks) {
+			swup.hooks.on("page:view", syncWideLayout);
+		}
 	}
 </script>
