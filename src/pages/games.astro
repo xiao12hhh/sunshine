@@ -1,54 +1,578 @@
 ---
 import MainGridLayout from "../layouts/MainGridLayout.astro";
-import { url } from "../utils/url-utils";
+import { GAMES } from "../data/games";
+import { Icon } from "astro-icon/components";
 
-const games = [
-	{
-		name: "霓虹疾驰 Neon Dash",
-		emoji: "🏎️",
-		desc: "三车道假 3D 无尽跑酷，键盘 ←→ 空格 ↓ 操作，最高分自动存档",
-		tag: "跑酷",
-		href: url("/neondash/"),
-	},
-];
+// 用 BASE_URL 拼接游戏路径，本地开发与部署到 /sunshine/ 子路径都能正确加载
+const baseUrl = import.meta.env.BASE_URL;
+const initialGame = GAMES[0];
+
+const statusLabel: Record<string, string> = {
+	ONLINE: "ONLINE",
+	HOT: "HOT",
+	NEW: "NEW",
+};
 ---
 
-<MainGridLayout title="小游戏" description="Sunshine 的小游戏合集，浏览器里直接玩，无需下载安装">
-	<div class="flex flex-col gap-5 onload-animation">
-		<!-- 顶部说明 -->
+<MainGridLayout title="星际游戏大厅" description="暗色深空科技风的浏览器小游戏合集，无需下载安装，点开即玩">
+	<div class="arcade-root flex flex-col gap-5 onload-animation">
+		<!-- 顶部标题说明条 -->
 		<div class="card-base px-6 py-4 flex items-center gap-3">
-			<span class="w-1 h-5 rounded-md bg-[var(--primary)]"></span>
-			<div>
-				<div class="font-bold text-lg text-neutral-900 dark:text-neutral-100">小游戏大厅</div>
-				<div class="text-sm text-neutral-600 dark:text-neutral-400">点开一个，直接在浏览器里玩，无需下载安装</div>
+			<span class="w-1 h-5 rounded-md bg-gradient-to-b from-[#38bdf8] to-[#a855f7]"></span>
+			<div class="flex-1 min-w-0">
+				<div class="font-bold text-lg text-neutral-900 dark:text-neutral-100">星际游戏大厅 · Interstellar Arcade</div>
+				<div class="text-sm text-neutral-600 dark:text-neutral-400">深空科技风 · 点开即玩 · 无需下载安装</div>
+			</div>
+			<span class="hidden sm:inline-flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+				<span class="arcade-pulse"></span>
+				{GAMES.length} 款在线
+			</span>
+		</div>
+
+		<!-- 游戏大厅卡片矩阵 -->
+		<div id="lobby" class="lobby">
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+				{GAMES.map((g, i) => (
+					<button
+						type="button"
+						class:list={[
+							"game-card card-base group relative flex flex-col gap-3 p-0 text-left",
+							{ "is-playing": i === 0 },
+						]}
+						data-game-id={g.id}
+						aria-pressed={i === 0 ? "true" : "false"}
+					>
+						<!-- 渐变封面预览区 -->
+						<div class="game-cover relative flex items-center justify-center" style={`background:${g.coverGradient}`}>
+							<div class="game-cover-emoji text-5xl drop-shadow-[0_0_18px_rgba(0,0,0,0.35)]">{g.emoji}</div>
+							<!-- 状态呼吸灯徽章 -->
+							<span class:list={["game-status", `game-status-${g.status.toLowerCase()}`]}>{statusLabel[g.status] ?? g.status}</span>
+							<!-- 正在运行徽章 -->
+							<span class="game-playing-badge">PLAYING</span>
+						</div>
+						<!-- 信息区 -->
+						<div class="flex flex-col gap-1.5 px-4 pb-4 -mt-1">
+							<div class="font-bold text-base text-neutral-900 dark:text-neutral-100 transition-colors group-hover:text-[var(--primary)]">{g.title}</div>
+							<div class="text-sm text-neutral-600 dark:text-neutral-400 leading-snug">{g.subtitle}</div>
+							<div class="mt-1 flex items-center gap-2">
+								<span class="text-xs px-2 py-0.5 rounded-full bg-[var(--btn-regular-bg)] text-[var(--btn-content)]">{g.category}</span>
+								<span class="text-xs text-neutral-500 dark:text-neutral-500 ml-auto opacity-0 -translate-x-1 transition-all group-hover:opacity-100 group-hover:translate-x-0">进入 →</span>
+							</div>
+						</div>
+					</button>
+				))}
 			</div>
 		</div>
 
-		<!-- 游戏卡片网格 -->
-		<div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-			{games.map((g) => (
-				<a href={g.href} class="game-card card-base group relative flex flex-col gap-3 p-6">
-					<div class="text-4xl">{g.emoji}</div>
-					<div class="font-bold text-lg text-neutral-900 dark:text-neutral-100 transition-colors group-hover:text-[var(--primary)]">{g.name}</div>
-					<div class="text-sm text-neutral-600 dark:text-neutral-400">{g.desc}</div>
-					<div class="mt-1 flex items-center gap-2">
-						<span class="text-xs px-2 py-0.5 rounded-full bg-[var(--btn-regular-bg)] text-[var(--btn-content)]">{g.tag}</span>
-						<span class="text-xs text-neutral-500 dark:text-neutral-500 transition-transform group-hover:translate-x-1">进入游戏 →</span>
+		<!-- 主街机舞台 -->
+		<div class="arcade-stage w-full flex flex-col items-center gap-3">
+			<div class="stage-shell w-full max-w-[1280px]">
+				<!-- 赛博状态栏工具栏 -->
+				<div class="stage-toolbar">
+					<div class="stage-toolbar-title">
+						<span class="stage-toolbar-dot"></span>
+						<span id="stage-title">{initialGame.title}</span>
 					</div>
-				</a>
-			))}
+					<div class="stage-toolbar-btns">
+						<button id="btn-reload" type="button" class="stage-toolbar-btn" aria-label="刷新重开">
+							<Icon name="material-symbols:refresh-rounded" class="w-4 h-4"></Icon>
+							<span class="hidden sm:inline">刷新重开</span>
+						</button>
+						<button id="btn-fullscreen" type="button" class="stage-toolbar-btn" aria-label="全屏沉浸游玩">
+							<Icon name="material-symbols:fullscreen-rounded" class="w-4 h-4"></Icon>
+							<span class="hidden sm:inline">全屏</span>
+						</button>
+						<button id="btn-toggle-lobby" type="button" class="stage-toolbar-btn" aria-label="收起或展开大厅">
+							<Icon name="material-symbols:unfold-less-rounded" class="w-4 h-4"></Icon>
+							<span class="hidden sm:inline">收起大厅</span>
+						</button>
+					</div>
+				</div>
+
+				<!-- iframe 游戏框 -->
+				<div id="stage-frame" class="stage-frame">
+					<iframe
+						id="game-iframe"
+						src={`${baseUrl}${initialGame.path}`}
+						title={initialGame.title}
+						class="w-full h-full border-0 bg-black"
+						allow="autoplay; fullscreen; gamepad; cross-origin-isolated"
+						allowfullscreen
+					></iframe>
+				</div>
+			</div>
+
+			<!-- 游玩说明面板（双栏磨砂玻璃，随选中游戏联动） -->
+			<div class="guide card-base w-full max-w-[1280px]">
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-5">
+					<!-- 左：操作按键 -->
+					<div>
+						<div class="guide-head">
+							<Icon name="material-symbols:keyboard-rounded" class="w-4 h-4"></Icon>
+							<span>操作按键</span>
+						</div>
+						<div id="guide-controls" class="guide-controls">
+							{initialGame.controls.map((c) => (
+								<div class="guide-control-row">
+									<kbd class="kbd">{c.key}</kbd>
+									<span>{c.desc}</span>
+								</div>
+							))}
+						</div>
+					</div>
+					<!-- 右：规则与技巧 -->
+					<div>
+						<div class="guide-head">
+							<Icon name="material-symbols:auto-awesome-rounded" class="w-4 h-4"></Icon>
+							<span>规则与技巧</span>
+						</div>
+						<div id="guide-rules" class="guide-rules">
+							<div class="guide-rule-item">
+								<span class="guide-rule-label">目标</span>
+								<span id="rule-goal">{initialGame.rules.goal}</span>
+							</div>
+							<div class="guide-rule-item">
+								<span class="guide-rule-label">胜负</span>
+								<span id="rule-judge">{initialGame.rules.judge}</span>
+							</div>
+							<ul id="rule-tips" class="guide-tips">
+								{initialGame.rules.tips.map((t) => (
+									<li>{t}</li>
+								))}
+							</ul>
+						</div>
+					</div>
+				</div>
+			</div>
 		</div>
 	</div>
 </MainGridLayout>
 
 <style is:global>
+	/* ===== 顶部呼吸灯 ===== */
+	.arcade-pulse {
+		display: inline-block;
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 9999px;
+		background: #34d399;
+		box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+		animation: arcade-pulse 2s ease-in-out infinite;
+	}
+	@keyframes arcade-pulse {
+		0%, 100% { opacity: 1; }
+		50% { opacity: 0.4; }
+	}
+
+	/* ===== 游戏卡片 ===== */
 	.game-card {
 		border: 1px solid transparent;
 		transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
+		cursor: pointer;
 	}
 	.game-card:hover {
 		border-color: rgba(56, 189, 248, 0.45);
 		box-shadow: 0 0 20px rgba(56, 189, 248, 0.2), 0 0 42px rgba(168, 85, 247, 0.16);
-		transform: translateY(-3px);
+		transform: translateY(-4px);
+	}
+	/* 正在运行高亮 */
+	.game-card.is-playing {
+		border-color: rgba(56, 189, 248, 0.7);
+		box-shadow: 0 0 24px rgba(56, 189, 248, 0.3), 0 0 48px rgba(168, 85, 247, 0.22);
+	}
+	.game-cover {
+		height: 8.5rem;
+		overflow: hidden;
+	}
+	.game-cover-emoji {
+		transition: transform 0.35s ease;
+	}
+	.game-card:hover .game-cover-emoji {
+		transform: scale(1.15) rotate(-6deg);
+	}
+
+	/* 状态呼吸灯徽章 */
+	.game-status {
+		position: absolute;
+		top: 0.6rem;
+		left: 0.6rem;
+		font-size: 0.62rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		padding: 0.18rem 0.5rem;
+		border-radius: 9999px;
+		color: #0b1220;
+		backdrop-filter: blur(4px);
+	}
+	.game-status-online { background: rgba(52, 211, 153, 0.9); animation: status-breathe 2.2s ease-in-out infinite; }
+	.game-status-hot { background: rgba(251, 113, 133, 0.92); animation: status-breathe 1.6s ease-in-out infinite; }
+	.game-status-new { background: rgba(56, 189, 248, 0.92); animation: status-breathe 2s ease-in-out infinite; }
+	@keyframes status-breathe {
+		0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.25); }
+		50% { box-shadow: 0 0 0 5px rgba(255, 255, 255, 0); }
+	}
+
+	/* 正在运行徽章（默认隐藏，is-playing 时显示） */
+	.game-playing-badge {
+		position: absolute;
+		top: 0.6rem;
+		right: 0.6rem;
+		font-size: 0.62rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		padding: 0.18rem 0.5rem;
+		border-radius: 9999px;
+		color: #e0f2fe;
+		background: rgba(56, 189, 248, 0.85);
+		box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+		opacity: 0;
+		transform: scale(0.85);
+		transition: opacity 0.25s ease, transform 0.25s ease;
+	}
+	.game-card.is-playing .game-playing-badge {
+		opacity: 1;
+		transform: scale(1);
+	}
+
+	/* ===== 大厅收起/展开 ===== */
+	.lobby {
+		transition: max-height 0.4s ease, opacity 0.3s ease, margin 0.4s ease;
+		max-height: 2000px;
+		opacity: 1;
+		overflow: hidden;
+	}
+	.lobby.collapsed {
+		max-height: 0;
+		opacity: 0;
+		margin: 0;
+	}
+
+	/* ===== 主街机舞台 ===== */
+	.stage-shell {
+		border-radius: var(--radius-large);
+		overflow: hidden;
+		border: 1px solid transparent;
+		background:
+			linear-gradient(rgba(10, 15, 28, 0.6), rgba(10, 15, 28, 0.6)) padding-box,
+			linear-gradient(135deg, rgba(56, 189, 248, 0.5), rgba(168, 85, 247, 0.5)) border-box;
+		-webkit-backdrop-filter: blur(10px);
+		backdrop-filter: blur(10px);
+		box-shadow: 0 0 24px rgba(56, 189, 248, 0.14), 0 0 48px rgba(168, 85, 247, 0.12);
+	}
+	.stage-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.6rem 0.9rem;
+		border-bottom: 1px solid rgba(56, 189, 248, 0.18);
+	}
+	.stage-toolbar-title {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-weight: 600;
+		font-size: 0.9rem;
+		color: #e5e7eb;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.stage-toolbar-dot {
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 9999px;
+		flex: none;
+		background: linear-gradient(135deg, #38bdf8, #a855f7);
+		box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+		animation: arcade-pulse 2s ease-in-out infinite;
+	}
+	.stage-toolbar-btns {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex: none;
+	}
+	.stage-toolbar-btn {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.35rem 0.7rem;
+		font-size: 0.8rem;
+		border-radius: 0.5rem;
+		border: 1px solid rgba(56, 189, 248, 0.35);
+		color: #dbeafe;
+		background: rgba(56, 189, 248, 0.08);
+		cursor: pointer;
+		transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+	}
+	.stage-toolbar-btn:hover {
+		border-color: rgba(56, 189, 248, 0.7);
+		background: rgba(56, 189, 248, 0.16);
+		box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+		color: #7dd3fc;
+	}
+
+	/* iframe 游戏框：桌面 min 600px 高、16:9 宽高比；移动端自适应 */
+	.stage-frame {
+		position: relative;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		overflow: hidden;
+	}
+	@media (min-width: 1024px) {
+		.stage-frame {
+			min-height: 600px;
+		}
+	}
+	.stage-frame iframe {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		border: 0;
+		/* 防止点击/触摸游戏时触发外部页面意外滚动 */
+		touch-action: none;
+		overscroll-behavior: contain;
+		transition: opacity 0.3s ease;
+	}
+	.stage-frame iframe.fading {
+		opacity: 0;
+	}
+
+	/* ===== 游玩说明面板 ===== */
+	.guide {
+		border: 1px solid transparent;
+		background:
+			linear-gradient(var(--card-bg), var(--card-bg)) padding-box,
+			linear-gradient(135deg, rgba(56, 189, 248, 0.35), rgba(168, 85, 247, 0.35)) border-box;
+	}
+	.guide-head {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-weight: 700;
+		font-size: 0.95rem;
+		color: var(--primary);
+		margin-bottom: 0.85rem;
+	}
+	.guide-controls {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+	}
+	.guide-control-row {
+		display: flex;
+		align-items: center;
+		gap: 0.7rem;
+		font-size: 0.88rem;
+		color: var(--btn-content);
+	}
+	/* 实体键盘键帽 */
+	.kbd {
+		display: inline-block;
+		min-width: 2rem;
+		text-align: center;
+		padding: 0.22rem 0.6rem;
+		border-radius: 0.42rem;
+		background: linear-gradient(180deg, #1e293b, #0f172a);
+		border: 1px solid rgba(148, 163, 184, 0.35);
+		border-bottom-width: 3px;
+		box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 12px rgba(56, 189, 248, 0.14);
+		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+		font-size: 0.78rem;
+		font-weight: 600;
+		color: #e2e8f0;
+		white-space: nowrap;
+	}
+
+	.guide-rule-item {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		margin-bottom: 0.7rem;
+		font-size: 0.88rem;
+		color: var(--btn-content);
+	}
+	.guide-rule-label {
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		color: var(--primary);
+		text-transform: uppercase;
+	}
+	.guide-tips {
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		font-size: 0.85rem;
+		color: var(--btn-content);
+		padding: 0;
+		margin: 0;
+	}
+	.guide-tips li {
+		position: relative;
+		padding-left: 1rem;
+	}
+	.guide-tips li::before {
+		content: "";
+		position: absolute;
+		left: 0;
+		top: 0.5rem;
+		width: 0.4rem;
+		height: 0.4rem;
+		border-radius: 9999px;
+		background: linear-gradient(135deg, #38bdf8, #a855f7);
+		box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
 	}
 </style>
+
+<script define:vars={{ games: GAMES, baseUrl }}>
+	// ===== 星际游戏大厅交互（事件委托 + 去重保护，兼容 Swup）=====
+	const gameList = games;
+	let currentId = gameList[0]?.id ?? "";
+
+	function getGame(id) {
+		return gameList.find((g) => g.id === id);
+	}
+
+	function updateStage(game) {
+		const iframe = document.getElementById("game-iframe");
+		const title = document.getElementById("stage-title");
+		if (title) title.textContent = game.title;
+
+		// 更新说明面板
+		const controlsEl = document.getElementById("guide-controls");
+		if (controlsEl) {
+			controlsEl.innerHTML = game.controls
+				.map((c) => `<div class="guide-control-row"><kbd class="kbd">${escapeHtml(c.key)}</kbd><span>${escapeHtml(c.desc)}</span></div>`)
+				.join("");
+		}
+		const goalEl = document.getElementById("rule-goal");
+		const judgeEl = document.getElementById("rule-judge");
+		const tipsEl = document.getElementById("rule-tips");
+		if (goalEl) goalEl.textContent = game.rules.goal;
+		if (judgeEl) judgeEl.textContent = game.rules.judge;
+		if (tipsEl) {
+			tipsEl.innerHTML = game.rules.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+		}
+
+		// 切换 iframe（淡出 -> 换 src -> 淡入）
+		if (iframe) {
+			iframe.classList.add("fading");
+			setTimeout(() => {
+				iframe.src = baseUrl + game.path;
+				iframe.title = game.title;
+			}, 200);
+			iframe.onload = () => {
+				iframe.classList.remove("fading");
+			};
+		}
+	}
+
+	function setPlaying(id) {
+		currentId = id;
+		document.querySelectorAll(".game-card").forEach((card) => {
+			const active = card.dataset.gameId === id;
+			card.classList.toggle("is-playing", active);
+			card.setAttribute("aria-pressed", active ? "true" : "false");
+		});
+	}
+
+	function escapeHtml(s) {
+		return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+	}
+
+	function switchGame(id) {
+		const game = getGame(id);
+		if (!game || id === currentId) return;
+		setPlaying(id);
+		updateStage(game);
+	}
+
+	// ===== 键盘滚动冲突：聚焦游戏区时阻止方向键/空格滚动页面 =====
+	let stageActive = false;
+	function markStageActive(on) {
+		stageActive = on;
+		document.getElementById("stage-frame")?.classList.toggle("stage-active", on);
+	}
+
+	function onKeydown(e) {
+		const keys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "];
+		if (keys.indexOf(e.key) < 0) return;
+		// 仅当舞台处于激活状态（用户最近点过游戏区）时拦截，避免影响整站键盘操作
+		if (stageActive) {
+			e.preventDefault();
+		}
+	}
+
+	// ===== Swup 生命周期清理：离开页面时清空 iframe，释放音频/资源 =====
+	function cleanup() {
+		const iframe = document.getElementById("game-iframe");
+		if (iframe) {
+			iframe.onload = null;
+			iframe.src = "about:blank";
+		}
+		markStageActive(false);
+	}
+
+	if (!window.__arcadeBound) {
+		window.__arcadeBound = true;
+
+		// 事件委托：卡片切换 / 刷新 / 全屏 / 收起大厅
+		document.addEventListener("click", (event) => {
+			const target = event.target;
+			if (!target) return;
+
+			const card = target.closest(".game-card");
+			if (card?.dataset.gameId) {
+				switchGame(card.dataset.gameId);
+				return;
+			}
+			if (target.closest("#btn-reload")) {
+				const iframe = document.getElementById("game-iframe");
+				if (iframe) iframe.src = iframe.src;
+				return;
+			}
+			if (target.closest("#btn-fullscreen")) {
+				const frame = document.getElementById("stage-frame");
+				if (!frame) return;
+				if (document.fullscreenElement) {
+					document.exitFullscreen();
+				} else {
+					frame.requestFullscreen?.();
+				}
+				return;
+			}
+			if (target.closest("#btn-toggle-lobby")) {
+				const lobby = document.getElementById("lobby");
+				const btn = target.closest("#btn-toggle-lobby");
+				if (!lobby) return;
+				const collapsed = lobby.classList.toggle("collapsed");
+				const label = btn?.querySelector("span");
+				if (label) label.textContent = collapsed ? "展开大厅" : "收起大厅";
+				return;
+			}
+			// 点击舞台区 → 标记激活，拦截方向键滚动
+			if (target.closest(".stage-shell")) {
+				markStageActive(true);
+			} else {
+				markStageActive(false);
+			}
+		});
+
+		// 键盘拦截
+		document.addEventListener("keydown", onKeydown);
+
+		// Swup 清理：离开当前页时释放 iframe 资源
+		const swup = window.swup;
+		if (swup?.hooks) {
+			swup.hooks.on("visit:start", cleanup);
+		}
+		document.addEventListener("swup:enable", () => {
+			const s = window.swup;
+			s?.hooks?.on?.("visit:start", cleanup);
+		});
+	}
+</script>

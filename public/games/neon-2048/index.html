@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>量子 2048 · Neon 2048</title>
+<style>
+  :root {
+    --cyan: #38bdf8;
+    --purple: #a855f7;
+    --pink: #f472b6;
+    --bg: #070b18;
+    --panel: rgba(13, 20, 38, 0.72);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: radial-gradient(1200px 800px at 15% 0%, #101a3a 0%, var(--bg) 55%),
+                radial-gradient(1000px 700px at 90% 100%, #1b1236 0%, var(--bg) 60%);
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .star { position: absolute; border-radius: 50%; background: #fff; opacity: 0.6; animation: twinkle 3s ease-in-out infinite; }
+  @keyframes twinkle { 0%,100% { opacity:.15; transform:scale(.8);} 50% { opacity:.9; transform:scale(1.2);} }
+
+  .wrap { position: relative; z-index: 1; width: min(94vw, 420px); display: flex; flex-direction: column; gap: .9rem; align-items: center; padding: 1rem 0; }
+
+  .title {
+    font-weight: 800; letter-spacing: .08em; font-size: clamp(1.3rem, 5vw, 1.8rem);
+    background: linear-gradient(120deg, var(--cyan), var(--purple), var(--pink));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 0 30px rgba(168, 85, 247, .35);
+  }
+  .subtitle { margin-top: .2rem; font-size: .78rem; color: rgba(148,163,184,.85); letter-spacing: .14em; }
+
+  .scores { width: 100%; display: flex; gap: .5rem; }
+  .score-box {
+    flex: 1; padding: .5rem .4rem; text-align: center; border-radius: .75rem;
+    border: 1px solid rgba(56,189,248,.18); background: var(--panel);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .score-box .lbl { font-size: .68rem; color: #94a3b8; letter-spacing: .08em; }
+  .score-box .val { font-size: 1.3rem; font-weight: 800; margin-top: .08rem; }
+  .score-box.cur .val { color: var(--cyan); }
+  .score-box.best .val { color: var(--pink); }
+
+  .board-wrap {
+    position: relative; width: min(90vw, 380px); aspect-ratio: 1;
+    padding: .5rem; border-radius: 1.1rem;
+    border: 1px solid transparent;
+    background:
+      linear-gradient(var(--panel), var(--panel)) padding-box,
+      linear-gradient(135deg, rgba(56,189,248,.55), rgba(168,85,247,.55)) border-box;
+    box-shadow: 0 0 34px rgba(56,189,248,.16), 0 0 60px rgba(168,85,247,.12);
+  }
+  .board {
+    width: 100%; height: 100%; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr);
+    gap: .5rem;
+  }
+  .tile {
+    border-radius: .6rem;
+    background: rgba(6,10,22,.55);
+    border: 1px solid rgba(148,163,184,.1);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: clamp(1.2rem, 6vw, 2.1rem);
+    color: #0b1220;
+    transition: transform .12s ease;
+    position: relative;
+  }
+  .tile.filled { animation: pop .16s cubic-bezier(.34,1.56,.64,1); }
+  .tile.merged { animation: merge .22s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes merge { 0% { transform: scale(1); } 50% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  .tile[data-v="2"]   { background: linear-gradient(135deg,#67e8f9,#38bdf8); box-shadow: 0 0 14px rgba(56,189,248,.4); }
+  .tile[data-v="4"]   { background: linear-gradient(135deg,#38bdf8,#3b82f6); box-shadow: 0 0 16px rgba(59,130,246,.45); }
+  .tile[data-v="8"]   { background: linear-gradient(135deg,#818cf8,#6366f1); box-shadow: 0 0 18px rgba(99,102,241,.5); }
+  .tile[data-v="16"]  { background: linear-gradient(135deg,#a78bfa,#8b5cf6); box-shadow: 0 0 20px rgba(139,92,246,.55); }
+  .tile[data-v="32"]  { background: linear-gradient(135deg,#c084fc,#a855f7); box-shadow: 0 0 22px rgba(168,85,247,.6); }
+  .tile[data-v="64"]  { background: linear-gradient(135deg,#e879f9,#d946ef); box-shadow: 0 0 24px rgba(217,70,239,.6); }
+  .tile[data-v="128"] { background: linear-gradient(135deg,#f472b6,#ec4899); box-shadow: 0 0 26px rgba(236,72,153,.6); }
+  .tile[data-v="256"] { background: linear-gradient(135deg,#fb923c,#f97316); box-shadow: 0 0 26px rgba(249,115,22,.55); }
+  .tile[data-v="512"] { background: linear-gradient(135deg,#fbbf24,#f59e0b); box-shadow: 0 0 28px rgba(245,158,11,.55); }
+  .tile[data-v="1024"]{ background: linear-gradient(135deg,#f87171,#ef4444); box-shadow: 0 0 30px rgba(239,68,68,.6); }
+  .tile[data-v="2048"]{
+    background: linear-gradient(135deg,#38bdf8,#a855f7,#f472b6,#fbbf24);
+    box-shadow: 0 0 34px rgba(168,85,247,.8), 0 0 60px rgba(56,189,248,.6);
+    animation: win 1.2s ease-in-out infinite;
+  }
+  @keyframes win { 0%,100% { box-shadow: 0 0 24px rgba(168,85,247,.6);} 50% { box-shadow: 0 0 46px rgba(56,189,248,.9);} }
+
+  .overlay {
+    position: absolute; inset: .5rem; border-radius: .8rem; z-index: 5;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7rem;
+    background: rgba(7,11,24,.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none; transition: opacity .3s ease;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .overlay .msg { font-size: 1.5rem; font-weight: 800; letter-spacing: .08em; }
+  .overlay .msg.win { background: linear-gradient(120deg,var(--cyan),var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .overlay .msg.lose { color: #f87171; }
+  .overlay .tip { font-size: .8rem; color: #94a3b8; }
+
+  .status { min-height: 1.4rem; font-size: .85rem; color: #cbd5e1; letter-spacing: .05em; text-align: center; }
+
+  .btn {
+    padding: .55rem 1.5rem; border-radius: 9999px; border: 1px solid rgba(56,189,248,.5);
+    color: #dbeafe; background: rgba(56,189,248,.08); font-size: .88rem; letter-spacing: .1em; cursor: pointer;
+    transition: all .25s ease;
+  }
+  .btn:hover { border-color: rgba(56,189,248,.9); background: rgba(56,189,248,.18); box-shadow: 0 0 20px rgba(56,189,248,.4); color: #7dd3fc; }
+  .btn:active { transform: scale(.96); }
+</style>
+</head>
+<body>
+  <div class="stars" id="stars"></div>
+
+  <div class="wrap">
+    <div>
+      <div class="title">量子 2048 · Neon 2048</div>
+      <div class="subtitle">方向键 / WASD / 滑动 合并方块</div>
+    </div>
+
+    <div class="scores">
+      <div class="score-box cur"><div class="lbl">得分</div><div class="val" id="score">0</div></div>
+      <div class="score-box best"><div class="lbl">最高分</div><div class="val" id="best">0</div></div>
+    </div>
+
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+      <div class="overlay" id="overlay">
+        <div class="msg" id="overlay-msg"></div>
+        <div class="tip">再开一局，冲击更高分</div>
+        <button class="btn" id="overlay-retry">再来一局</button>
+      </div>
+    </div>
+
+    <div class="status" id="status">合成 2048 方块即可通关</div>
+
+    <button class="btn" id="reset">重新开始 ↺</button>
+  </div>
+
+<script>
+(function () {
+  var SIZE = 4;
+  var grid = [], score = 0, best = 0, over = false, won = false;
+  var boardEl = document.getElementById('board');
+  var scoreEl = document.getElementById('score');
+  var bestEl = document.getElementById('best');
+  var statusEl = document.getElementById('status');
+  var overlay = document.getElementById('overlay');
+  var overlayMsg = document.getElementById('overlay-msg');
+
+  try { best = +localStorage.getItem('neon2048_best') || 0; } catch (e) {}
+  bestEl.textContent = best;
+
+  function makeStars() {
+    var c = document.getElementById('stars');
+    for (var i = 0; i < 60; i++) {
+      var s = document.createElement('div');
+      s.className = 'star';
+      var size = Math.random() * 2 + 1;
+      s.style.width = size + 'px'; s.style.height = size + 'px';
+      s.style.left = Math.random() * 100 + '%'; s.style.top = Math.random() * 100 + '%';
+      s.style.animationDelay = Math.random() * 3 + 's';
+      c.appendChild(s);
+    }
+  }
+
+  function empty() {
+    var r = [];
+    for (var i = 0; i < SIZE; i++) for (var j = 0; j < SIZE; j++) if (!grid[i][j]) r.push([i, j]);
+    return r;
+  }
+
+  function spawn() {
+    var e = empty();
+    if (!e.length) return;
+    var p = e[Math.floor(Math.random() * e.length)];
+    grid[p[0]][p[1]] = Math.random() < 0.9 ? 2 : 4;
+  }
+
+  function render(mergedSet) {
+    boardEl.innerHTML = '';
+    for (var i = 0; i < SIZE; i++) for (var j = 0; j < SIZE; j++) {
+      var t = document.createElement('div');
+      t.className = 'tile';
+      var v = grid[i][j];
+      if (v) {
+        t.className += ' filled';
+        t.setAttribute('data-v', v);
+        t.textContent = v;
+        if (mergedSet && mergedSet.has(i + ',' + j)) t.classList.add('merged');
+      }
+      boardEl.appendChild(t);
+    }
+    scoreEl.textContent = score;
+    if (score > best) { best = score; bestEl.textContent = best; try { localStorage.setItem('neon2048_best', best); } catch (e) {} }
+  }
+
+  function canMove() {
+    for (var i = 0; i < SIZE; i++) for (var j = 0; j < SIZE; j++) {
+      if (!grid[i][j]) return true;
+      if (j < 3 && grid[i][j] === grid[i][j+1]) return true;
+      if (i < 3 && grid[i][j] === grid[i+1][j]) return true;
+    }
+    return false;
+  }
+
+  function checkWin() {
+    if (won) return;
+    for (var i = 0; i < SIZE; i++) for (var j = 0; j < SIZE; j++) if (grid[i][j] === 2048) { won = true; return; }
+  }
+
+  function afterMove(moved, mergedSet) {
+    if (!moved) return;
+    spawn();
+    render(mergedSet);
+    checkWin();
+    if (won) {
+      overlayMsg.textContent = '🎉 你合成了 2048！';
+      overlayMsg.className = 'msg win';
+      overlay.classList.add('show');
+      statusEl.textContent = '通关！可以继续挑战更高分';
+    } else if (!canMove()) {
+      over = true;
+      overlayMsg.textContent = '游戏结束';
+      overlayMsg.className = 'msg lose';
+      overlay.classList.add('show');
+      statusEl.textContent = '无法移动，再来一局吧';
+    }
+  }
+
+  function slide(row) {
+    // 去掉 0
+    var arr = row.filter(function (v) { return v; });
+    var merged = [];
+    for (var i = 0; i < arr.length - 1; i++) {
+      if (arr[i] === arr[i+1]) {
+        arr[i] *= 2; score += arr[i]; merged.push(arr[i]); arr.splice(i+1, 1);
+      }
+    }
+    while (arr.length < SIZE) arr.push(0);
+    return { row: arr, merged: merged };
+  }
+
+  function move(dir) {
+    if (over) return;
+    var moved = false;
+    var mergedSet = new Set();
+    var newGrid = [];
+
+    for (var i = 0; i < SIZE; i++) {
+      var line = [];
+      for (var j = 0; j < SIZE; j++) {
+        if (dir === 'left') line.push(grid[i][j]);
+        else if (dir === 'right') line.push(grid[i][SIZE-1-j]);
+        else if (dir === 'up') line.push(grid[j][i]);
+        else line.push(grid[SIZE-1-j][i]);
+      }
+      var res = slide(line);
+      if (res.row.join() !== line.join()) moved = true;
+      // 记录合并位置（用于动画）
+      if (dir === 'left' || dir === 'right') {
+        newGrid.push(res.row);
+      } else {
+        for (var k = 0; k < SIZE; k++) newGrid[k] = newGrid[k] || [];
+        if (dir === 'up') { for (var k2 = 0; k2 < SIZE; k2++) newGrid[k2][i] = res.row[k2]; }
+        else { for (var k3 = 0; k3 < SIZE; k3++) newGrid[SIZE-1-k3][i] = res.row[k3]; }
+      }
+    }
+
+    if (dir === 'right') {
+      newGrid = newGrid.map(function (r) { return r.slice().reverse(); });
+    }
+    if (dir === 'left' || dir === 'right') {
+      grid = newGrid;
+    }
+
+    if (moved) afterMove(true, mergedSet);
+    else render(mergedSet);
+  }
+
+  function reset() {
+    grid = [];
+    for (var i = 0; i < SIZE; i++) { grid.push([0,0,0,0]); }
+    score = 0; over = false; won = false;
+    overlay.classList.remove('show');
+    spawn(); spawn();
+    render();
+    statusEl.textContent = '合成 2048 方块即可通关';
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].indexOf(k) >= 0) e.preventDefault();
+    if (k === 'ArrowUp' || k === 'w' || k === 'W') move('up');
+    else if (k === 'ArrowDown' || k === 's' || k === 'S') move('down');
+    else if (k === 'ArrowLeft' || k === 'a' || k === 'A') move('left');
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') move('right');
+  });
+
+  // 触屏滑动
+  var sx = 0, sy = 0;
+  document.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    var dx = e.changedTouches[0].clientX - sx;
+    var dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) < 30 && Math.abs(dy) < 30) return;
+    if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
+    else move(dy > 0 ? 'down' : 'up');
+  }, { passive: true });
+
+  document.getElementById('reset').addEventListener('click', reset);
+  document.getElementById('overlay-retry').addEventListener('click', reset);
+
+  makeStars();
+  reset();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>深空井字棋 · DeepSeek OX</title>
+<style>
+  :root {
+    --cyan: #38bdf8;
+    --purple: #a855f7;
+    --bg: #070b18;
+    --panel: rgba(13, 20, 38, 0.72);
+    --line: rgba(56, 189, 248, 0.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: radial-gradient(1200px 800px at 20% 0%, #101a3a 0%, var(--bg) 55%),
+                radial-gradient(1000px 700px at 90% 100%, #1b1236 0%, var(--bg) 60%);
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* 星空 */
+  .stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .star {
+    position: absolute;
+    border-radius: 50%;
+    background: #fff;
+    opacity: 0.6;
+    animation: twinkle 3s ease-in-out infinite;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.15; transform: scale(0.8); }
+    50% { opacity: 0.9; transform: scale(1.2); }
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    width: min(94vw, 460px);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    align-items: center;
+    padding: 1rem 0;
+  }
+
+  /* 标题 */
+  .title {
+    text-align: center;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    background: linear-gradient(120deg, var(--cyan), var(--purple));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-size: clamp(1.3rem, 5vw, 1.9rem);
+    text-shadow: 0 0 30px rgba(56, 189, 248, 0.35);
+  }
+  .subtitle {
+    margin-top: 0.25rem;
+    font-size: 0.8rem;
+    color: rgba(148, 163, 184, 0.85);
+    letter-spacing: 0.14em;
+  }
+
+  /* 计分板 */
+  .scoreboard {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+  }
+  .score-cell {
+    position: relative;
+    padding: 0.55rem 0.3rem;
+    text-align: center;
+    border-radius: 0.75rem;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .score-cell.active { border-color: rgba(56, 189, 248, 0.65); box-shadow: 0 0 18px rgba(56, 189, 248, 0.25); }
+  .score-cell .who { font-size: 0.72rem; color: #94a3b8; letter-spacing: 0.08em; }
+  .score-cell .num { font-size: 1.35rem; font-weight: 800; margin-top: 0.1rem; }
+  .score-cell.you .num { color: var(--cyan); }
+  .score-cell.ai .num { color: var(--purple); }
+  .score-cell.draw .num { color: #94a3b8; }
+
+  /* 棋盘 */
+  .board {
+    position: relative;
+    width: min(88vw, 380px);
+    aspect-ratio: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 0.5rem;
+    padding: 0.5rem;
+    border-radius: 1.1rem;
+    border: 1px solid transparent;
+    background:
+      linear-gradient(var(--panel), var(--panel)) padding-box,
+      linear-gradient(135deg, rgba(56, 189, 248, 0.55), rgba(168, 85, 247, 0.55)) border-box;
+    box-shadow: 0 0 34px rgba(56, 189, 248, 0.16), 0 0 60px rgba(168, 85, 247, 0.12);
+  }
+  .cell {
+    position: relative;
+    border-radius: 0.7rem;
+    background: rgba(6, 10, 22, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  }
+  .cell:hover { border-color: rgba(56, 189, 248, 0.4); background: rgba(13, 24, 48, 0.6); }
+  .cell.win {
+    border-color: rgba(56, 189, 248, 0.8);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.5);
+    animation: winpulse 0.9s ease-in-out infinite;
+  }
+  @keyframes winpulse {
+    0%, 100% { box-shadow: 0 0 12px rgba(56, 189, 248, 0.35); }
+    50% { box-shadow: 0 0 26px rgba(56, 189, 248, 0.7); }
+  }
+  .mark {
+    font-size: clamp(2.2rem, 9vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1;
+    animation: pop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .mark.o { color: var(--cyan); text-shadow: 0 0 18px rgba(56, 189, 248, 0.9); }
+  .mark.x { color: var(--purple); text-shadow: 0 0 18px rgba(168, 85, 247, 0.9); }
+
+  /* 状态栏 */
+  .status {
+    min-height: 1.6rem;
+    font-size: 0.95rem;
+    letter-spacing: 0.05em;
+    color: #cbd5e1;
+    text-align: center;
+  }
+  .status .glow { color: var(--cyan); text-shadow: 0 0 12px rgba(56, 189, 248, 0.8); }
+  .status .glow.purple { color: var(--purple); text-shadow: 0 0 12px rgba(168, 85, 247, 0.8); }
+
+  /* 按钮 */
+  .btn {
+    padding: 0.6rem 1.6rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    color: #dbeafe;
+    background: rgba(56, 189, 248, 0.08);
+    font-size: 0.9rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.25s ease;
+  }
+  .btn:hover {
+    border-color: rgba(56, 189, 248, 0.9);
+    background: rgba(56, 189, 248, 0.18);
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+    color: #7dd3fc;
+  }
+  .btn:active { transform: scale(0.96); }
+</style>
+</head>
+<body>
+  <div class="stars" id="stars"></div>
+
+  <div class="wrap">
+    <div>
+      <div class="title">深空井字棋 · DeepSeek OX</div>
+      <div class="subtitle">你执 ⭕ 先行 · AI 执 ❌ 后手</div>
+    </div>
+
+    <div class="scoreboard">
+      <div class="score-cell you" id="cell-you">
+        <div class="who">你 · ⭕</div>
+        <div class="num" id="score-you">0</div>
+      </div>
+      <div class="score-cell draw" id="cell-draw">
+        <div class="who">平局</div>
+        <div class="num" id="score-draw">0</div>
+      </div>
+      <div class="score-cell ai" id="cell-ai">
+        <div class="who">AI · ❌</div>
+        <div class="num" id="score-ai">0</div>
+      </div>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <div class="status" id="status">轮到你了，点击棋盘落子</div>
+
+    <button class="btn" id="reset">重新开局 ↺</button>
+  </div>
+
+<script>
+(function () {
+  var board = document.getElementById('board');
+  var statusEl = document.getElementById('status');
+  var scoreYou = document.getElementById('score-you');
+  var scoreAi = document.getElementById('score-ai');
+  var scoreDraw = document.getElementById('score-draw');
+  var cellYou = document.getElementById('cell-you');
+  var cellAi = document.getElementById('cell-ai');
+  var cellDraw = document.getElementById('cell-draw');
+
+  var YOU = 'O', AI = 'X';
+  var grid, turn, over, scores = { you: 0, ai: 0, draw: 0 };
+  var LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+  function makeStars() {
+    var c = document.getElementById('stars');
+    for (var i = 0; i < 70; i++) {
+      var s = document.createElement('div');
+      s.className = 'star';
+      var size = Math.random() * 2 + 1;
+      s.style.width = size + 'px';
+      s.style.height = size + 'px';
+      s.style.left = Math.random() * 100 + '%';
+      s.style.top = Math.random() * 100 + '%';
+      s.style.animationDelay = Math.random() * 3 + 's';
+      s.style.animationDuration = (Math.random() * 3 + 2) + 's';
+      c.appendChild(s);
+    }
+  }
+
+  function renderBoard() {
+    board.innerHTML = '';
+    for (var i = 0; i < 9; i++) {
+      var cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.i = i;
+      if (grid[i]) {
+        var m = document.createElement('span');
+        m.className = 'mark ' + (grid[i] === YOU ? 'o' : 'x');
+        m.textContent = grid[i] === YOU ? '⭕' : '❌';
+        cell.appendChild(m);
+      }
+      cell.addEventListener('click', onCellClick);
+      board.appendChild(cell);
+    }
+  }
+
+  function setActive() {
+    cellYou.classList.toggle('active', !over && turn === YOU);
+    cellAi.classList.toggle('active', !over && turn === AI);
+    cellDraw.classList.remove('active');
+  }
+
+  function status(msg, who) {
+    if (who === 'you') statusEl.innerHTML = '<span class="glow">' + msg + '</span>';
+    else if (who === 'ai') statusEl.innerHTML = '<span class="glow purple">' + msg + '</span>';
+    else statusEl.textContent = msg;
+  }
+
+  function checkWin(p) {
+    for (var i = 0; i < LINES.length; i++) {
+      var l = LINES[i];
+      if (grid[l[0]] === p && grid[l[1]] === p && grid[l[2]] === p) return l;
+    }
+    return null;
+  }
+
+  function emptyCells() {
+    var r = [];
+    for (var i = 0; i < 9; i++) if (!grid[i]) r.push(i);
+    return r;
+  }
+
+  function highlight(line) {
+    line.forEach(function (i) {
+      board.children[i].classList.add('win');
+    });
+  }
+
+  function endGame(line, winner) {
+    over = true;
+    if (line) highlight(line);
+    if (winner === YOU) { scores.you++; scoreYou.textContent = scores.you; status('你赢了！', 'you'); }
+    else if (winner === AI) { scores.ai++; scoreAi.textContent = scores.ai; status('AI 获胜', 'ai'); }
+    else { scores.draw++; scoreDraw.textContent = scores.draw; status('平局'); }
+    setActive();
+  }
+
+  function onCellClick(e) {
+    var i = +e.currentTarget.dataset.i;
+    if (over || turn !== YOU || grid[i]) return;
+    place(i, YOU);
+  }
+
+  function place(i, p) {
+    grid[i] = p;
+    renderBoard();
+    var line = checkWin(p);
+    if (line) { endGame(line, p); return; }
+    if (emptyCells().length === 0) { endGame(null, null); return; }
+    turn = (p === YOU) ? AI : YOU;
+    setActive();
+    if (turn === AI && !over) {
+      status('AI 思考中…', 'ai');
+      setTimeout(aiMove, 420);
+    } else {
+      status('轮到你了，点击棋盘落子');
+    }
+  }
+
+  function aiMove() {
+    if (over) return;
+    var move = bestMove();
+    place(move, AI);
+  }
+
+  // 简单但有挑战的策略：赢 > 堵 > 中心 > 角 > 边；带一点随机让玩家有机会赢
+  function bestMove() {
+    var empties = emptyCells();
+    // 1. 直接赢
+    for (var i = 0; i < empties.length; i++) {
+      grid[empties[i]] = AI;
+      if (checkWin(AI)) { grid[empties[i]] = null; return empties[i]; }
+      grid[empties[i]] = null;
+    }
+    // 2. 堵玩家
+    for (var j = 0; j < empties.length; j++) {
+      grid[empties[j]] = YOU;
+      if (checkWin(YOU)) { grid[empties[j]] = null; return empties[j]; }
+      grid[empties[j]] = null;
+    }
+    // 3. 中心
+    if (grid[4] === null) return 4;
+    // 4. 角（偶尔放水）
+    var corners = [0, 2, 6, 8].filter(function (c) { return grid[c] === null; });
+    if (corners.length && Math.random() > 0.15) {
+      return corners[Math.floor(Math.random() * corners.length)];
+    }
+    // 5. 边
+    var edges = [1, 3, 5, 7].filter(function (c) { return grid[c] === null; });
+    if (edges.length) return edges[Math.floor(Math.random() * edges.length)];
+    return empties[0];
+  }
+
+  function reset() {
+    grid = [null, null, null, null, null, null, null, null, null];
+    turn = YOU;
+    over = false;
+    renderBoard();
+    setActive();
+    status('轮到你了，点击棋盘落子');
+  }
+
+  document.getElementById('reset').addEventListener('click', reset);
+  makeStars();
+  reset();
+})();
+</script>
+</body>
+</html>
