@@ -2,7 +2,7 @@
 title: Java 基础入门教程（从零到面向对象之前）
 published: 2026-09-07
 description: 从零开始系统学习 Java 编程语言核心基础语法。涵盖环境搭建、基本语法、数据类型、运算符、流程控制、数组、方法等，但不涉及面向对象深入内容。
-image: './cover-java.png'
+image: ''
 tags: [学习, Java, 编程]
 category: '学习'
 draft: false

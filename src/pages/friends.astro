@@ -1,6 +1,7 @@
 ---
 import { Icon } from "astro-icon/components";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { url } from "../utils/url-utils";
 
 interface Friend {
 	name: string;
@@ -46,7 +47,7 @@ const applyTemplate = `【友链申请】
 				友情链接
 			</div>
 			<p class="text-sm text-neutral-600 dark:text-neutral-400 ml-4">
-				这里收录了我常逛的博客，欢迎互相串门。想交换友链的话，复制下面的申请模板，到<a href="/about/" class="text-[var(--primary)] underline underline-offset-4">关于页</a>的联系方式里发给我即可。
+				这里收录了我常逛的博客，欢迎互相串门。想交换友链的话，复制下面的申请模板，到<a href={url("/about/")} class="text-[var(--primary)] underline underline-offset-4">关于页</a>的联系方式里发给我即可。
 			</p>
 		</div>
 

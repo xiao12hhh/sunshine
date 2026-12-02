@@ -1,0 +1,56 @@
+---
+import { siteConfig } from "../config";
+import { url } from "../utils/url-utils";
+import ImageWrapper from "./misc/ImageWrapper.astro";
+
+const { banner } = siteConfig;
+const className =
+	"object-cover h-full transition duration-700 opacity-0 scale-105";
+const position = `object-position: ${banner.position || "center"}`;
+---
+
+{banner.video ? (
+    <div id="banner" class:list={[className, "relative overflow-hidden"]}>
+        <img src={url(banner.src)} alt="博客顶部横幅" class="banner-poster w-full h-full object-cover" style={position} />
+        <video id="banner-video" data-src={url(banner.video)} poster={url(banner.src)}
+            class="absolute inset-0 w-full h-full object-cover opacity-0"
+            style={position} muted loop playsinline preload="none" aria-hidden="true"></video>
+    </div>
+) : (
+    <ImageWrapper id="banner" alt="博客顶部横幅" class={className} src={banner.src} position={banner.position} />
+)}
+
+<style is:global>
+    #banner .banner-poster {
+        animation: none;
+        will-change: auto;
+    }
+</style>
+
+<script>
+    const video = document.querySelector<HTMLVideoElement>("#banner-video");
+    if (video) {
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+        let visible = false;
+
+        const syncPlayback = () => {
+            if (reducedMotion.matches || !visible || document.hidden) {
+                video.pause();
+                if (reducedMotion.matches) video.classList.add("opacity-0");
+                return;
+            }
+            if (!video.getAttribute("src")) video.src = video.dataset.src || "";
+            video.muted = true;
+            video.play().catch(() => video.classList.add("opacity-0"));
+        };
+
+        video.addEventListener("playing", () => video.classList.remove("opacity-0"));
+        video.addEventListener("error", () => video.classList.add("opacity-0"));
+        reducedMotion.addEventListener("change", syncPlayback);
+        document.addEventListener("visibilitychange", syncPlayback);
+        new IntersectionObserver(([entry]) => {
+            visible = entry.isIntersecting;
+            syncPlayback();
+        }).observe(video);
+    }
+</script>

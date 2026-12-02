@@ -202,8 +202,6 @@ const timelineItems = sortedPostsList.map((post) => {
 			</div>
 		</div>
 	</div>
-</MainGridLayout>
-
 <style is:global>
 	/* 发光星轨：青紫渐变光轨 + 脉冲节点 */
 	.timeline {
@@ -251,21 +249,41 @@ const timelineItems = sortedPostsList.map((post) => {
 </style>
 
 <script>
-	// 分类筛选：事件委托绑定在 document（常驻），Swup 无刷新切换后依然生效
-	if (!window.__archiveFilterBound) {
-		window.__archiveFilterBound = true;
-		document.addEventListener("click", (e) => {
-			const btn = (e.target as HTMLElement | null)?.closest?.("#category-filter button") as HTMLElement | null;
-			if (!btn) return;
-			const cat = btn.dataset.cat;
-			document.querySelectorAll("#category-filter button").forEach((b) => {
-				b.classList.toggle("active", b === btn);
-			});
-			document.querySelectorAll(".timeline-item").forEach((item) => {
-				const el = item as HTMLElement;
-				const match = cat === "全部" || el.dataset.category === cat;
-				el.style.display = match ? "" : "none";
-			});
+	function applyCategoryFromUrl() {
+		const params = new URLSearchParams(window.location.search);
+		const category = params.get("uncategorized") === "true"
+			? "未分类"
+			: params.get("category") || "全部";
+		document.querySelectorAll<HTMLButtonElement>("#category-filter button").forEach((button) => {
+			const active = button.dataset.cat === category;
+			button.classList.toggle("active", active);
+			button.setAttribute("aria-pressed", String(active));
+		});
+		document.querySelectorAll<HTMLElement>(".timeline-item").forEach((item) => {
+			item.hidden = category !== "全部" && item.dataset.category !== category;
 		});
 	}
+
+	// Delegation survives Swup replacement; restore URL filters on every visit.
+	if (!document.documentElement.dataset.archiveFilterBound) {
+		document.documentElement.dataset.archiveFilterBound = "true";
+		document.addEventListener("click", (e) => {
+			const btn = e.target instanceof Element
+				? e.target.closest<HTMLButtonElement>("#category-filter button")
+				: null;
+			if (!btn) return;
+			const nextUrl = new URL(window.location.href);
+			nextUrl.searchParams.delete("uncategorized");
+			if (btn.dataset.cat === "全部") nextUrl.searchParams.delete("category");
+			else nextUrl.searchParams.set("category", btn.dataset.cat || "");
+			window.history.replaceState(window.history.state, "", nextUrl);
+			applyCategoryFromUrl();
+		});
+		const bindSwup = () => window.swup.hooks.on("page:view", applyCategoryFromUrl);
+		if (window.swup?.hooks) bindSwup();
+		else document.addEventListener("swup:enable", bindSwup, { once: true });
+		window.addEventListener("popstate", applyCategoryFromUrl);
+	}
+	applyCategoryFromUrl();
 </script>
+</MainGridLayout>

@@ -48,14 +48,14 @@ const { remarkPluginFrontmatter } = await entry.render();
 
     {hasCover && (
         <a href={url} aria-label={title}
-           class="post-cover group relative shrink-0 w-full h-52 md:h-auto md:w-[38%] overflow-hidden active:scale-[0.99]">
+           class="post-cover group relative shrink-0 w-full h-36 md:h-auto md:w-[38%] overflow-hidden active:scale-[0.99]">
             <div class="absolute inset-0 z-10 transition group-hover:bg-black/30 group-active:bg-black/40 pointer-events-none"></div>
             <div class="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
                 <Icon name="material-symbols:chevron-right-rounded"
                       class="transition opacity-0 group-hover:opacity-100 scale-50 group-hover:scale-100 text-white text-5xl">
                 </Icon>
             </div>
-            <ImageWrapper src={image} basePath={path.join("content/posts/", getDir(entry.id))} alt="Cover Image of the Post"
+            <ImageWrapper src={image} basePath={path.join("content/posts/", getDir(entry.id))} alt={title}
                           class="w-full h-full">
             </ImageWrapper>
         </a>
