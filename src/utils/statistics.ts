@@ -149,3 +149,52 @@ export async function getBlogStatistics(): Promise<BlogStatistics> {
 		lastUpdated: newest ? newest.toISOString().slice(0, 10) : "-",
 	};
 }
+
+/** 按天写稿统计：某年某月某日写了多少字、发了多少篇，用于归档页 GitHub 风格热力图 */
+export type DailyHeatmap = {
+	/** 有序年份（旧→新） */
+	years: number[];
+	/** 查询某天的字数（year/month/day 均为本地时间数值，month 1-12） */
+	words: (year: number, month: number, day: number) => number;
+	/** 查询某天发布的文章数 */
+	posts: (year: number, month: number, day: number) => number;
+	maxDayWords: number;
+	totalWords: number;
+};
+
+export async function getDailyHeatmap(): Promise<DailyHeatmap> {
+	const posts = await getCollection("posts", ({ data }) => {
+		return data.draft !== true;
+	});
+
+	const dayMap = new Map<string, { words: number; posts: number }>();
+	let totalWords = 0;
+	for (const post of posts) {
+		const w = countWords(post.body ?? "");
+		const d = new Date(post.data.published);
+		const key = toDateKey(d);
+		const cur = dayMap.get(key) ?? { words: 0, posts: 0 };
+		cur.words += w;
+		cur.posts += 1;
+		dayMap.set(key, cur);
+		totalWords += w;
+	}
+
+	const yearsSet = new Set<number>();
+	for (const k of dayMap.keys()) yearsSet.add(Number(k.split("-")[0]));
+	if (yearsSet.size === 0) {
+		return { years: [], words: () => 0, posts: () => 0, maxDayWords: 0, totalWords: 0 };
+	}
+	const years = Array.from(yearsSet).sort((a, b) => a - b);
+
+	let maxDayWords = 0;
+	for (const v of dayMap.values()) maxDayWords = Math.max(maxDayWords, v.words);
+
+	const pad = (n: number) => String(n).padStart(2, "0");
+	const words = (y: number, m: number, d: number) =>
+		dayMap.get(`${y}-${pad(m)}-${pad(d)}`)?.words ?? 0;
+	const postsCount = (y: number, m: number, d: number) =>
+		dayMap.get(`${y}-${pad(m)}-${pad(d)}`)?.posts ?? 0;
+
+	return { years, words, posts: postsCount, maxDayWords, totalWords };
+}

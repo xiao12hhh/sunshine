@@ -3,27 +3,101 @@ import { Icon } from "astro-icon/components";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { url } from "../utils/url-utils";
 ---
-<MainGridLayout title="404" description="这个页面不存在">
-	<div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-72">
-		<div class="card-base z-10 relative w-full flex flex-col items-center justify-center text-center px-6 py-16">
-			<div
-				class="text-[5rem] leading-none font-extrabold tracking-tight tabular-nums onload-animation"
-				style="color: oklch(0.72 0.14 var(--hue));"
-			>
-				404
+<MainGridLayout title="404" description="信号偏离航道，你已迷失在深空星海">
+	<div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative">
+		<div class="card-base z-10 relative w-full flex flex-col items-center justify-center text-center px-6 py-16 md:py-20">
+			<!-- 赛博故障 / 霓虹光晕 404 -->
+			<div class="neon-404" data-text="404" aria-label="404">404</div>
+
+			<div class="mt-7 text-base md:text-lg font-medium text-neutral-700 dark:text-neutral-200">
+				信号偏离航道，你已迷失在深空星海
 			</div>
-			<div class="mt-5 text-base text-neutral-700 dark:text-neutral-300">这个页面不存在，或者已经被挪走了。</div>
-			<div class="mt-2 text-sm text-neutral-500 dark:text-neutral-400">检查一下地址有没有拼错，或者从下面回去。</div>
-			<div class="mt-8 flex flex-wrap items-center justify-center gap-3">
-				<a href={url("/")} class="btn-regular rounded-lg h-10 px-5 text-sm text-neutral-900 dark:text-neutral-100">
-					<Icon name="material-symbols:home-rounded" class="w-4 h-4 mr-1.5"></Icon>
-					返回首页
+			<div class="mt-2 text-sm text-neutral-500 dark:text-neutral-400">
+				检查一下地址有没有拼错，或者从下面的传送门返航。
+			</div>
+
+			<!-- 双传送门按钮 -->
+			<div class="mt-9 flex flex-wrap items-center justify-center gap-4">
+				<a href={url("/")} class="portal-btn">
+					<Icon name="material-symbols:home-rounded" class="w-5 h-5"></Icon>
+					返回主页
 				</a>
-				<a href={url("/archive/")} class="btn-regular rounded-lg h-10 px-5 text-sm text-neutral-900 dark:text-neutral-100">
-					<Icon name="material-symbols:archive-rounded" class="w-4 h-4 mr-1.5"></Icon>
-					文章归档
+				<a href={url("/games/")} class="portal-btn portal-btn-alt">
+					<Icon name="material-symbols:sports-esports-rounded" class="w-5 h-5"></Icon>
+					前往星际游戏大厅
 				</a>
 			</div>
 		</div>
 	</div>
 </MainGridLayout>
+
+<style is:global>
+	/* 赛博故障霓虹 404：红蓝重影错位 + 光晕 */
+	.neon-404 {
+		position: relative;
+		font-size: clamp(5rem, 20vw, 9rem);
+		font-weight: 900;
+		line-height: 1;
+		letter-spacing: 0.04em;
+		color: rgba(255, 255, 255, 0.95);
+		text-shadow:
+			0 0 10px rgba(56, 189, 248, 0.9),
+			0 0 32px rgba(56, 189, 248, 0.6),
+			0 0 64px rgba(168, 85, 247, 0.5);
+	}
+	.neon-404::before,
+	.neon-404::after {
+		content: attr(data-text);
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		opacity: 0.8;
+	}
+	.neon-404::before {
+		color: #38bdf8;
+		animation: glitch-cyan 2.6s infinite linear alternate-reverse;
+	}
+	.neon-404::after {
+		color: #a855f7;
+		animation: glitch-magenta 3.2s infinite linear alternate-reverse;
+	}
+	@keyframes glitch-cyan {
+		0%   { clip-path: inset(18% 0 62% 0); transform: translate(-3px, -2px); }
+		20%  { clip-path: inset(58% 0 12% 0); transform: translate(3px, 2px); }
+		40%  { clip-path: inset(38% 0 42% 0); transform: translate(-2px, 1px); }
+		60%  { clip-path: inset(78% 0 6% 0);  transform: translate(2px, -1px); }
+		80%  { clip-path: inset(8% 0 72% 0);  transform: translate(-3px, 2px); }
+		100% { clip-path: inset(48% 0 32% 0); transform: translate(3px, -2px); }
+	}
+	@keyframes glitch-magenta {
+		0%   { clip-path: inset(52% 0 28% 0); transform: translate(3px, 2px); }
+		25%  { clip-path: inset(22% 0 58% 0); transform: translate(-3px, -1px); }
+		50%  { clip-path: inset(68% 0 10% 0); transform: translate(2px, -2px); }
+		75%  { clip-path: inset(12% 0 70% 0); transform: translate(-2px, 2px); }
+		100% { clip-path: inset(40% 0 40% 0); transform: translate(3px, 1px); }
+	}
+
+	/* 霓虹传送门按钮 */
+	.portal-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		padding: 12px 26px;
+		border-radius: 12px;
+		font-weight: 700;
+		color: #eaf6ff;
+		background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(168, 85, 247, 0.18));
+		border: 1px solid rgba(56, 189, 248, 0.5);
+		box-shadow: 0 0 20px rgba(56, 189, 248, 0.28), inset 0 0 16px rgba(56, 189, 248, 0.08);
+		transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.portal-btn:hover {
+		border-color: rgba(168, 85, 247, 0.75);
+		box-shadow: 0 0 32px rgba(168, 85, 247, 0.5), 0 0 20px rgba(56, 189, 248, 0.35);
+		transform: translateY(-2px);
+	}
+	.portal-btn-alt {
+		background: linear-gradient(135deg, rgba(168, 85, 247, 0.18), rgba(56, 189, 248, 0.18));
+		border-color: rgba(168, 85, 247, 0.5);
+	}
+</style>

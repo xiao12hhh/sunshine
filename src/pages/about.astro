@@ -1,33 +1,248 @@
 ---
-
 import { getEntry, render } from "astro:content";
+import { Icon } from "astro-icon/components";
 import Markdown from "@components/misc/Markdown.astro";
+import ImageWrapper from "@components/misc/ImageWrapper.astro";
 import I18nKey from "../i18n/i18nKey";
 import { i18n } from "../i18n/translation";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
-import WordHeatmap from "../components/widget/WordHeatmap.astro";
 import SocialLinks from "../components/widget/SocialLinks.astro";
+import { profileConfig } from "../config";
+import { getBlogStatistics } from "../utils/statistics";
 
 const aboutPost = await getEntry("spec", "about");
-
 if (!aboutPost) {
 	throw new Error("About page content not found");
 }
-
 const { Content } = await render(aboutPost);
+
+const stats = await getBlogStatistics();
+
+/** 已运行天数 → "X 年 Y 天" */
+function formatRunning(days: number): string {
+	const years = Math.floor(days / 365);
+	const rest = days % 365;
+	if (years <= 0) return `${rest} 天`;
+	if (rest === 0) return `${years} 年`;
+	return `${years} 年 ${rest} 天`;
+}
+const runningText = formatRunning(stats.runningDays);
+
+// 五门课笔记（数据来源：《我把五门课的笔记开源了》一文，AtomGit 开源仓库）
+const courses = [
+	{
+		name: "计算机组成原理",
+		url: "https://atomgit.com/2603_95680783/Principles_of_Computer_Construction_Notes",
+		desc: "从冯·诺依曼结构讲到数据通路，图解 + 速查",
+		tags: ["4 章已更新", "约 2.2 万字"],
+	},
+	{
+		name: "数据结构",
+		url: "https://atomgit.com/2603_95680783/Data_Structur_Note",
+		desc: "严蔚敏 / 王道体系八章，对标 408",
+		tags: ["8 章完整", "约 34 万字"],
+	},
+	{
+		name: "Java 后端笔记",
+		url: "https://atomgit.com/2603_95680783/Notes-For-Java",
+		desc: "七阶段整理，JDK 21 实测可运行",
+		tags: ["7 个阶段", "26 篇"],
+	},
+	{
+		name: "离散数学",
+		url: "https://atomgit.com/2603_95680783/Discrete_Mathematics_Notes",
+		desc: "屈婉玲教材十章，零基础友好",
+		tags: ["10 章", "约 9.3 万字"],
+	},
+	{
+		name: "线性代数",
+		url: "https://atomgit.com/2603_95680783/Linear_Algebra_Notes",
+		desc: "高阳教材按节整理，持续补齐",
+		tags: ["前 3 章", "14 篇"],
+	},
+];
+
+// 技术栈（可按需增删）
+const techStack = ["Java", "Python", "HTML / CSS / JS", "Astro", "Vue", "MySQL", "Git", "Linux"];
+
+// 生活切片（可按需增删）
+const lifeSlices = ["动漫", "游戏", "音乐", "摄影", "阅读", "跑步"];
 ---
+
 <MainGridLayout title={i18n(I18nKey.about)} description={i18n(I18nKey.about)}>
-    <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
-        <div class="card-base z-10 px-9 py-6 relative w-full ">
-            <Markdown class="mt-2">
-                <Content />
-            </Markdown>
-        </div>
-    </div>
+	<div class="about-bento grid grid-cols-1 md:grid-cols-3 gap-4">
+		<!-- 主名片：呼吸光环头像 + 运行天数徽章 -->
+		<div class="card-base px-8 py-8 relative overflow-hidden md:col-span-2 md:row-span-2 flex flex-col items-center justify-center text-center">
+			<div class="relative">
+				<div class="avatar-halo"></div>
+				<ImageWrapper
+					src={profileConfig.avatar}
+					alt={profileConfig.name}
+					class="avatar-img relative"
+				></ImageWrapper>
+			</div>
+			<div class="mt-5 font-bold text-2xl text-neutral-900 dark:text-neutral-50 transition">
+				{profileConfig.name}
+			</div>
+			<div class="mt-1 text-sm text-neutral-500 dark:text-neutral-400 transition">
+				{profileConfig.bio}
+			</div>
 
-    <!-- 社交链接 -->
-    <SocialLinks class="onload-animation mt-4" style="animation-delay: 120ms"></SocialLinks>
+			<!-- 运行天数徽章 -->
+			<div
+				class="mt-5 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold
+					bg-[var(--btn-regular-bg)] dark:bg-black/25 text-neutral-700 dark:text-neutral-200"
+			>
+				<Icon name="material-symbols:rocket-launch-rounded" class="w-4 h-4" style="color: oklch(0.72 0.14 var(--hue));"></Icon>
+				<span>已运行 </span>
+				<span
+					class="font-bold tabular-nums"
+					style="color: oklch(0.72 0.14 var(--hue));"
+					data-running-since={stats.runningSince}
+				>{runningText}</span>
+			</div>
 
-    <!-- 码字热力图 -->
-    <WordHeatmap class="onload-animation mt-4" style="animation-delay: 200ms"></WordHeatmap>
+			<!-- 主社交链接（GitHub / 邮箱） -->
+			<div class="mt-5 flex items-center justify-center gap-3">
+				{profileConfig.links.map((item) => (
+					<a
+						rel="me"
+						aria-label={item.name}
+						href={item.url}
+						target="_blank"
+						class="btn-regular rounded-lg h-10 px-4 gap-2 font-bold active:scale-95 inline-flex items-center"
+					>
+						<Icon name={item.icon} class="text-[1.25rem]"></Icon>
+						<span class="text-sm">{item.name}</span>
+					</a>
+				))}
+			</div>
+		</div>
+
+		<!-- 技术栈 -->
+		<div class="card-base px-6 py-5 relative overflow-hidden">
+			<div class="font-bold text-base text-neutral-900 dark:text-neutral-100 mb-4 flex items-center gap-2">
+				<Icon name="material-symbols:terminal-rounded" class="w-5 h-5" style="color: oklch(0.72 0.14 var(--hue));"></Icon>
+				技术栈
+			</div>
+			<div class="flex flex-wrap gap-2">
+				{techStack.map((t) => (
+					<span class="text-xs px-3 py-1.5 rounded-full bg-[var(--btn-regular-bg)] dark:bg-black/25
+						text-neutral-700 dark:text-neutral-300 font-medium transition hover:scale-105">
+						{t}
+					</span>
+				))}
+			</div>
+		</div>
+
+		<!-- 生活切片 -->
+		<div class="card-base px-6 py-5 relative overflow-hidden">
+			<div class="font-bold text-base text-neutral-900 dark:text-neutral-100 mb-4 flex items-center gap-2">
+				<Icon name="material-symbols:interests-rounded" class="w-5 h-5" style="color: oklch(0.72 0.14 var(--hue));"></Icon>
+				生活切片
+			</div>
+			<div class="flex flex-wrap gap-2">
+				{lifeSlices.map((t) => (
+					<span class="text-xs px-3 py-1.5 rounded-full bg-[var(--btn-regular-bg)] dark:bg-black/25
+						text-neutral-700 dark:text-neutral-300 font-medium transition hover:scale-105">
+						{t}
+					</span>
+				))}
+			</div>
+		</div>
+
+		<!-- AtomGit 五门课笔记橱窗 -->
+		<div class="card-base px-6 py-6 relative overflow-hidden md:col-span-3">
+			<div class="font-bold text-base text-neutral-900 dark:text-neutral-100 mb-1 flex items-center gap-2">
+				<Icon name="material-symbols:menu-book-rounded" class="w-5 h-5" style="color: oklch(0.72 0.14 var(--hue));"></Icon>
+				五门课笔记橱窗
+			</div>
+			<div class="text-xs text-neutral-500 dark:text-neutral-400 mb-4">
+				全部开源在 AtomGit，持续更新，点开就能看
+			</div>
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+				{courses.map((c) => (
+					<a
+						href={c.url}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="group flex flex-col rounded-xl p-4 bg-[var(--btn-regular-bg)] dark:bg-black/25
+							border border-transparent transition-all hover:-translate-y-1
+							hover:border-[var(--primary)] hover:shadow-[var(--shadow-md)]"
+					>
+						<div class="flex items-center justify-between mb-2">
+							<span class="font-bold text-sm text-neutral-900 dark:text-neutral-100">{c.name}</span>
+							<Icon name="material-symbols:arrow-outward-rounded" class="text-[1.1rem] text-neutral-400 dark:text-neutral-500 transition group-hover:text-[var(--primary)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"></Icon>
+						</div>
+						<div class="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed mb-3 flex-1">
+							{c.desc}
+						</div>
+						<div class="flex flex-wrap gap-1.5">
+							{c.tags.map((tag) => (
+								<span class="text-[10px] px-2 py-0.5 rounded-full
+									bg-black/5 dark:bg-white/10 text-neutral-600 dark:text-neutral-400">
+									{tag}
+								</span>
+							))}
+						</div>
+					</a>
+				))}
+			</div>
+		</div>
+
+		<!-- 关于我（Markdown 内容，可在 src/content/spec/about.md 编辑） -->
+		<div class="card-base px-8 py-6 relative overflow-hidden md:col-span-2">
+			<Markdown class="mt-1">
+				<Content />
+			</Markdown>
+		</div>
+
+		<!-- 找到我（社交链接） -->
+		<SocialLinks class="md:col-span-1 !mt-0"></SocialLinks>
+	</div>
 </MainGridLayout>
+
+<style is:global>
+	/* 呼吸光环头像 */
+	.about-bento .avatar-img {
+		width: 8rem;
+		height: 8rem;
+		border-radius: 9999px;
+		border: 3px solid rgba(255, 255, 255, 0.12);
+	}
+	.about-bento .avatar-halo {
+		position: absolute;
+		inset: -8px;
+		border-radius: 9999px;
+		background: conic-gradient(from 0deg, #38bdf8, #a855f7, #38bdf8);
+		filter: blur(8px);
+		opacity: 0.7;
+		animation: halo-breath 3.2s ease-in-out infinite;
+	}
+	@keyframes halo-breath {
+		0%, 100% { opacity: 0.55; transform: scale(1); }
+		50% { opacity: 0.95; transform: scale(1.08); }
+	}
+</style>
+
+<script>
+	/** 已运行天数 → "X 年 Y 天"，与 SiteStats 保持一致的实时重算 */
+	function formatRunning(days: number): string {
+		const years = Math.floor(days / 365);
+		const rest = days % 365;
+		if (years <= 0) return `${rest} 天`;
+		if (rest === 0) return `${years} 年`;
+		return `${years} 年 ${rest} 天`;
+	}
+	for (const el of document.querySelectorAll<HTMLElement>("[data-running-since]")) {
+		const since = el.dataset.runningSince;
+		if (!since) continue;
+		const [y, m, d] = since.split("-").map(Number);
+		if (!y || !m || !d) continue;
+		const now = new Date();
+		const start = new Date(y, m - 1, d);
+		const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+		const days = Math.max(1, Math.round((today.getTime() - start.getTime()) / 86400000) + 1);
+		el.textContent = formatRunning(days);
+	}
+</script>

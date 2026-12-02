@@ -10,6 +10,7 @@ interface Friend {
 	description?: string;
 }
 
+// 想加友链：照着下面格式在数组里加一条即可（磁吸卡片墙会自动排列）
 const friends: Friend[] = [
 	{
 		name: "Oct0pu5",
@@ -18,82 +19,200 @@ const friends: Friend[] = [
 		note: "学长",
 		description: "江洋无赖士·核舟轻酌老小诗",
 	},
+	// {
+	// 	name: "示例站点",
+	// 	avatar: "https://example.com/avatar.png",
+	// 	url: "https://example.com/",
+	// 	note: "备注",
+	// 	description: "一句话简介",
+	// },
 ];
+
+// 友链申请模板（点击按钮一键复制）
+const applyTemplate = `【友链申请】
+站点名称：
+站点链接：
+头像链接：
+一句话简介：`;
 ---
 
 <MainGridLayout title="友情链接" description="Sunshine 的友情链接">
-	<div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
-		<div class="card-base z-10 px-9 py-8 relative w-full">
+	<div class="flex flex-col gap-4">
+		<!-- 标题卡 -->
+		<div class="card-base px-8 py-6 relative overflow-hidden">
 			<div class="font-bold transition text-2xl text-neutral-900 dark:text-neutral-100 relative ml-4 mt-1 mb-2
 				before:w-1 before:h-5 before:rounded-md before:bg-[var(--primary)]
 				before:absolute before:left-[-12px] before:top-[7px]">
 				友情链接
 			</div>
-			<p class="text-sm text-neutral-600 dark:text-neutral-400 ml-4 mb-2">
-				这里收录了我常逛的博客，欢迎互相串门。如果你也想交换链接，可以<a href="/about/" class="text-[var(--primary)] underline underline-offset-4">联系我</a>。
+			<p class="text-sm text-neutral-600 dark:text-neutral-400 ml-4">
+				这里收录了我常逛的博客，欢迎互相串门。想交换友链的话，复制下面的申请模板，到<a href="/about/" class="text-[var(--primary)] underline underline-offset-4">关于页</a>的联系方式里发给我即可。
+			</p>
+		</div>
+
+		<!-- 磁吸卡片墙 -->
+		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+			{friends.map((f) => (
+				<a
+					href={f.url}
+					target="_blank"
+					rel="noopener noreferrer"
+					data-magnet
+					class="card-base group flex items-center gap-5 p-5 relative overflow-hidden"
+				>
+					<!-- 卡片探照灯光斑 -->
+					<div class="friend-spotlight"></div>
+
+					<!-- 头像 -->
+					<div class="shrink-0 w-16 h-16 rounded-2xl overflow-hidden bg-black/5 dark:bg-white/10
+						border border-black/10 dark:border-white/10">
+						<img
+							src={f.avatar}
+							alt={f.name}
+							class="w-full h-full object-cover transition-transform group-hover:scale-110"
+							loading="lazy"
+						/>
+					</div>
+
+					<!-- 名字 + 备注 -->
+					<div class="flex-1 min-w-0">
+						<div class="flex items-center gap-2 mb-1">
+							<span class="font-bold text-lg text-neutral-900 dark:text-neutral-100 truncate">
+								{f.name}
+							</span>
+							{f.note && (
+								<span class="text-xs px-2 py-0.5 rounded-full shrink-0
+									bg-[var(--btn-regular-bg)] text-neutral-600 dark:text-neutral-400">
+									{f.note}
+								</span>
+							)}
+						</div>
+						{f.description && (
+							<div class="text-sm text-neutral-500 dark:text-neutral-400 truncate">
+								{f.description}
+							</div>
+						)}
+						<div class="text-xs text-neutral-400 dark:text-neutral-500 mt-0.5 truncate">
+							{f.url}
+						</div>
+					</div>
+
+					<!-- 外链箭头 -->
+					<Icon name="material-symbols:arrow-outward-rounded" class="text-[1.5rem] text-neutral-400 dark:text-neutral-500 shrink-0 transition group-hover:text-[var(--primary)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"></Icon>
+				</a>
+			))}
+		</div>
+
+		<!-- 一键复制申请面板 -->
+		<div class="card-base px-8 py-6 relative overflow-hidden">
+			<div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+				<div class="font-bold text-base text-neutral-800 dark:text-neutral-200 flex items-center gap-2">
+					<Icon name="material-symbols:content-copy-rounded" class="w-5 h-5" style="color: oklch(0.72 0.14 var(--hue));"></Icon>
+					友链申请
+				</div>
+				<button
+					id="copy-friend-template"
+					class="btn-regular rounded-lg h-9 px-4 text-sm font-bold inline-flex items-center gap-1.5 active:scale-95"
+				>
+					<Icon name="material-symbols:content-copy-rounded" class="w-4 h-4"></Icon>
+					<span id="copy-friend-label">一键复制模板</span>
+				</button>
+			</div>
+			<pre id="friend-template" class="rounded-xl p-4 text-sm leading-relaxed overflow-x-auto
+				bg-[var(--btn-regular-bg)] dark:bg-black/25 text-neutral-700 dark:text-neutral-300
+				border border-black/10 dark:border-white/10 font-mono">{applyTemplate}</pre>
+			<p class="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
+				复制后填好信息发给我，两边都挂上后就能互相看到啦。
 			</p>
 		</div>
 	</div>
-
-	<!-- 友链列表 -->
-	<div class="mt-4 flex flex-col gap-3">
-		{friends.map((f) => (
-			<a
-				href={f.url}
-				target="_blank"
-				rel="noopener noreferrer"
-				class="card-base group flex items-center gap-5 p-4 transition-all hover:scale-[1.01]
-					hover:shadow-[var(--shadow-md)]"
-			>
-				<!-- 头像 -->
-				<div class="shrink-0 w-20 h-20 rounded-2xl overflow-hidden bg-black/5 dark:bg-white/10
-					border border-black/10 dark:border-white/10">
-					<img
-						src={f.avatar}
-						alt={f.name}
-						class="w-full h-full object-cover transition-transform group-hover:scale-105"
-						loading="lazy"
-					/>
-				</div>
-
-				<!-- 名字 + 备注 -->
-				<div class="flex-1 min-w-0">
-					<div class="flex items-center gap-2 mb-1">
-						<span class="font-bold text-lg text-neutral-900 dark:text-neutral-100">
-							{f.name}
-						</span>
-						{f.note && (
-							<span class="text-xs px-2 py-0.5 rounded-full
-								bg-[var(--btn-regular-bg)] text-neutral-600 dark:text-neutral-400">
-								{f.note}
-							</span>
-						)}
-					</div>
-					{f.description && (
-						<div class="text-sm text-neutral-500 dark:text-neutral-400 truncate">
-							{f.description}
-						</div>
-					)}
-					<div class="text-xs text-neutral-400 dark:text-neutral-500 mt-0.5 truncate">
-						{f.url}
-					</div>
-				</div>
-
-				<!-- 外链箭头 -->
-				<Icon
-					name="material-symbols:arrow-outward-rounded"
-					class="text-[1.5rem] text-neutral-400 dark:text-neutral-500 shrink-0 transition group-hover:text-[var(--primary)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-				></Icon>
-			</a>
-		))}
-	</div>
-
-	<!-- 交换友链说明 -->
-	<div class="card-base px-6 py-5 mt-4 text-sm text-neutral-600 dark:text-neutral-400">
-		<div class="font-bold text-base text-neutral-800 dark:text-neutral-200 mb-2">📮 友链申请</div>
-		<ul class="list-disc list-inside space-y-1">
-			<li>先在我的 <a href="/about/" class="text-[var(--primary)] underline">关于页</a> 留下你的站点信息</li>
-			<li>本站会定期回访，互相挂上后就能在两边都看到</li>
-		</ul>
-	</div>
 </MainGridLayout>
+
+<style is:global>
+	/* 磁吸卡片：默认平滑过渡，鼠标移入由 JS 施加位移 */
+	[data-magnet] {
+		transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, border-color 0.3s ease;
+		will-change: transform;
+	}
+	/* 卡片级探照灯光斑（随磁吸一起微移） */
+	.friend-spotlight {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 0.3s ease;
+		background: radial-gradient(
+			300px circle at var(--fx-x, 50%) var(--fx-y, 50%),
+			rgba(56, 189, 248, 0.16),
+			rgba(168, 85, 247, 0.08) 45%,
+			transparent 75%
+		);
+	}
+	[data-magnet]:hover .friend-spotlight {
+		opacity: 1;
+	}
+</style>
+
+<script>
+	// 磁吸卡片墙：卡片跟随鼠标轻微位移 + 探照灯坐标，事件委托绑定 document，Swup 切换后仍生效
+	if (!window.__friendsMagnetBound) {
+		window.__friendsMagnetBound = true;
+		let current = null;
+		document.addEventListener("mousemove", (e) => {
+			const t = e.target;
+			const el = t instanceof Element ? t.closest("[data-magnet]") : null;
+			if (el !== current) {
+				if (current) current.style.transform = "";
+				current = el;
+			}
+			if (el) {
+				const rect = el.getBoundingClientRect();
+				const x = (e.clientX - rect.left) / rect.width - 0.5;
+				const y = (e.clientY - rect.top) / rect.height - 0.5;
+				el.style.transform = `translate(${x * 12}px, ${y * 10}px) rotate(${x * 1.5}deg)`;
+				// 探照灯坐标
+				el.style.setProperty("--fx-x", `${e.clientX - rect.left}px`);
+				el.style.setProperty("--fx-y", `${e.clientY - rect.top}px`);
+			}
+		});
+	}
+
+	// 一键复制申请模板
+	if (!window.__friendCopyBound) {
+		window.__friendCopyBound = true;
+		document.addEventListener("click", (e) => {
+			const btn = (e.target as HTMLElement | null)?.closest?.("#copy-friend-template") as HTMLElement | null;
+			if (!btn) return;
+			const pre = document.getElementById("friend-template");
+			if (!pre) return;
+			const text = pre.textContent ?? "";
+			const label = document.getElementById("copy-friend-label");
+			const flash = () => {
+				if (label) label.textContent = "已复制 ✓";
+				setTimeout(() => {
+					if (label) label.textContent = "一键复制模板";
+				}, 1800);
+			};
+			if (navigator.clipboard?.writeText) {
+				navigator.clipboard.writeText(text).then(flash).catch(() => fallbackCopy(text, flash));
+			} else {
+				fallbackCopy(text, flash);
+			}
+		});
+	}
+	function fallbackCopy(text, done) {
+		const ta = document.createElement("textarea");
+		ta.value = text;
+		ta.style.position = "fixed";
+		ta.style.opacity = "0";
+		document.body.appendChild(ta);
+		ta.select();
+		try {
+			document.execCommand("copy");
+		} catch (e) {
+			/* ignore */
+		}
+		document.body.removeChild(ta);
+		done();
+	}
+</script>

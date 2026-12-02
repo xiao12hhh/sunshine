@@ -28,6 +28,11 @@ const overview = [
 
 const runningText = formatRunning(stats.runningDays);
 
+// 不蒜子拉不到数据时的本地降级内容（消除 "--" 占位符）
+const tagCount = stats.tagCount;
+const avgWords = stats.postCount > 0 ? Math.round(stats.wordCount / stats.postCount) : 0;
+const avgText = avgWords >= 1000 ? `${(avgWords / 1000).toFixed(1)}k 字` : `${avgWords} 字`;
+
 interface Props {
 	class?: string;
 	style?: string;
@@ -74,7 +79,7 @@ const style = Astro.props.style;
 			))}
 		</div>
 
-		<!-- 访问统计（Vercount；拉不到数会整块隐藏，不留 "--"） -->
+		<!-- 访问统计（不蒜子；拉不到数就降级为本地统计，不留 "--"） -->
 		<div class="border-t border-dashed border-black/15 dark:border-white/15 mt-2 pt-3" data-visit-stats>
 			<div class="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 px-1 mb-2">
 				<Icon name="material-symbols:visibility-rounded" class="w-4 h-4"></Icon>
@@ -82,11 +87,11 @@ const style = Astro.props.style;
 			</div>
 			<div class="flex flex-col gap-2 px-1">
 				<div class="flex items-center justify-between text-sm">
-					<span class="text-neutral-600 dark:text-neutral-400">总访问量</span>
+					<span id="visit-label-pv" class="text-neutral-600 dark:text-neutral-400">总访问量</span>
 					<span id="vercount_value_site_pv" class="font-bold tabular-nums text-neutral-900 dark:text-neutral-100">--</span>
 				</div>
 				<div class="flex items-center justify-between text-sm">
-					<span class="text-neutral-600 dark:text-neutral-400">访客数</span>
+					<span id="visit-label-uv" class="text-neutral-600 dark:text-neutral-400">访客数</span>
 					<span id="vercount_value_site_uv" class="font-bold tabular-nums text-neutral-900 dark:text-neutral-100">--</span>
 				</div>
 			</div>
@@ -115,4 +120,90 @@ const style = Astro.props.style;
 		const days = Math.max(1, Math.round((today.getTime() - start.getTime()) / 86400000) + 1);
 		el.textContent = formatRunning(days);
 	}
+</script>
+
+<script is:inline define:vars={{ tagCount, avgText }}>
+	// 访问统计：接入不蒜子（Busuanzi）站点 PV / UV。
+	// 成功 → 填真实数字；超时 / 失败 → 降级为本地统计（标签总数 / 平均篇幅），绝不留下 "--"。
+	(function () {
+		var PV_ID = "vercount_value_site_pv";
+		var UV_ID = "vercount_value_site_uv";
+		var L_PV = "visit-label-pv";
+		var L_UV = "visit-label-uv";
+		var CACHE_KEY = "sunshine:busuanzi-stats";
+
+		function $(id) {
+			return document.getElementById(id);
+		}
+
+		function showSite(pv, uv) {
+			var p = $(PV_ID);
+			var u = $(UV_ID);
+			if (p && pv != null) p.textContent = String(pv);
+			if (u && uv != null) u.textContent = String(uv);
+		}
+
+		function showLocal() {
+			var lp = $(L_PV);
+			var lu = $(L_UV);
+			var p = $(PV_ID);
+			var u = $(UV_ID);
+			if (lp) lp.textContent = "标签总数";
+			if (lu) lu.textContent = "平均篇幅";
+			if (p) p.textContent = tagCount + " 个";
+			if (u) u.textContent = avgText;
+		}
+
+		// 优先用上次会话缓存（站点级统计，短时间不重复请求）
+		try {
+			var cached = sessionStorage.getItem(CACHE_KEY);
+			if (cached) {
+				var c = JSON.parse(cached);
+				if (c && (c.pv != null || c.uv != null)) {
+					showSite(c.pv, c.uv);
+					return;
+				}
+			}
+		} catch (e) {
+			/* 隐私模式忽略 */
+		}
+
+		// Swup 切换页面时侧栏常驻，脚本只跑一次即可
+		if (window.__sunshineBusuanziStarted) return;
+		window.__sunshineBusuanziStarted = true;
+
+		var done = false;
+		function finish(data) {
+			if (done) return;
+			done = true;
+			if (data && (data.site_pv != null || data.site_uv != null)) {
+				var pv = data.site_pv;
+				var uv = data.site_uv;
+				showSite(pv, uv);
+				try {
+					sessionStorage.setItem(CACHE_KEY, JSON.stringify({ pv: pv, uv: uv }));
+				} catch (e) {
+					/* ignore */
+				}
+			} else {
+				showLocal();
+			}
+		}
+
+		// 不蒜子 JSONP 回调
+		window.busuanziCallback = finish;
+
+		// 3 秒还没回来就降级，避免一直挂 "--"
+		var timer = setTimeout(function () {
+			if (!done) finish(null);
+		}, 3000);
+
+		var s = document.createElement("script");
+		s.src = "https://busuanzi.ibruce.info/busuanzi?jsonpCallback=busuanziCallback";
+		s.async = true;
+		s.onerror = function () {
+			if (!done) finish(null);
+		};
+		document.head.appendChild(s);
+	})();
 </script>

@@ -21,14 +21,14 @@ const baseUrl = import.meta.env.BASE_URL;
 
 <!-- 音乐播放器：右下角悬浮 -->
 <div id="music-player" class="fixed bottom-5 right-5 z-[60] flex flex-col items-end gap-3">
-	<!-- 展开面板 -->
+	<!-- 展开面板：深空磨砂玻璃 -->
 	<div
 		id="music-panel"
-		class="card-base w-64 rounded-2xl p-4 flex-col gap-3 hidden opacity-0 translate-y-2
+		class="card-base w-72 rounded-2xl p-4 flex-col gap-3 hidden opacity-0 translate-y-2
 			transition-all duration-300 shadow-[var(--shadow-lg)]"
 	>
 		<div class="flex items-center justify-between">
-			<div class="flex-1 min-w-0 mr-2">
+			<div class="flex-1 min-w-0 mr-3">
 				<div id="mp-status" class="text-[11px] text-neutral-500 dark:text-neutral-400 mb-0.5">
 					<span id="mp-icon">♪</span> 未播放
 				</div>
@@ -36,17 +36,24 @@ const baseUrl = import.meta.env.BASE_URL;
 					{trackJson && "点击播放"}
 				</div>
 			</div>
-			<div id="mp-art-rot" class="shrink-0 w-11 h-11 rounded-full bg-black/5 dark:bg-white/10
-				flex items-center justify-center text-xl text-[var(--primary)]">
-				<Icon name="material-symbols:music-note-rounded"></Icon>
+			<!-- 旋转黑胶封面 -->
+			<div id="mp-art" class="shrink-0 w-12 h-12">
+				<div id="mp-vinyl" class="vinyl">
+					<div class="vinyl-center"></div>
+				</div>
 			</div>
 		</div>
 
-		<!-- 进度条 -->
+		<!-- 跳动霓虹频谱柱 -->
+		<div id="mp-spectrum" class="spectrum">
+			<span></span><span></span><span></span><span></span><span></span>
+		</div>
+
+		<!-- 进度条（青紫渐变） -->
 		<div class="flex items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
 			<span id="mp-cur">0:00</span>
 			<div id="mp-bar" class="flex-1 h-1.5 rounded-full bg-black/10 dark:bg-white/10 cursor-pointer relative overflow-hidden">
-				<div id="mp-prog" class="absolute inset-y-0 left-0 w-0 bg-[var(--primary)] rounded-full transition-[width] duration-200"></div>
+				<div id="mp-prog" class="absolute inset-y-0 left-0 w-0 rounded-full transition-[width] duration-200"></div>
 			</div>
 			<span id="mp-dur">0:00</span>
 		</div>
@@ -62,7 +69,7 @@ const baseUrl = import.meta.env.BASE_URL;
 			<button id="mp-next" class="btn-plain p-1.5 rounded-full text-xl" title="下一首">
 				<Icon name="material-symbols:skip-next-rounded"></Icon>
 			</button>
-			<button id="mp-list" class="btn-plain p-1.5 rounded-full text-xl" title="切换歌单(未做)">
+			<button id="mp-list" class="btn-plain p-1.5 rounded-full text-xl" title="切换歌单">
 				<Icon name="material-symbols:queue-music-rounded"></Icon>
 			</button>
 		</div>
@@ -85,6 +92,96 @@ const baseUrl = import.meta.env.BASE_URL;
 
 <audio id="mp-audio" preload="none" src=""></audio>
 
+<style is:global>
+	/* 深空磨砂玻璃面板 */
+	#music-player #music-panel {
+		background: rgba(8, 13, 28, 0.82);
+		backdrop-filter: blur(22px) saturate(150%);
+		-webkit-backdrop-filter: blur(22px) saturate(150%);
+		border: 1px solid rgba(56, 189, 248, 0.22);
+		box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 24px rgba(56, 189, 248, 0.08);
+	}
+
+	/* 旋转黑胶封面：唱片纹路 + 青紫标签 + 针孔 */
+	#music-player .vinyl {
+		width: 46px;
+		height: 46px;
+		border-radius: 50%;
+		background:
+			repeating-radial-gradient(
+				circle at 50% 50%,
+				#0b1020 0px,
+				#0b1020 2px,
+				#1a2235 3px,
+				#0b1020 4px
+			),
+			radial-gradient(circle at 50% 50%, #1a2235, #0b1020 72%);
+		border: 1px solid rgba(56, 189, 248, 0.35);
+		box-shadow: 0 0 14px rgba(56, 189, 248, 0.35), inset 0 0 10px rgba(0, 0, 0, 0.7);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	#music-player .vinyl-center {
+		width: 15px;
+		height: 15px;
+		border-radius: 50%;
+		background: linear-gradient(135deg, #38bdf8, #a855f7);
+		box-shadow: 0 0 8px rgba(168, 85, 247, 0.85);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	#music-player .vinyl-center::after {
+		content: "";
+		width: 4px;
+		height: 4px;
+		border-radius: 50%;
+		background: rgba(255, 255, 255, 0.9);
+	}
+	#music-player .vinyl.playing {
+		animation: mp-spin 4s linear infinite;
+	}
+	@keyframes mp-spin {
+		from { transform: rotate(0deg); }
+		to { transform: rotate(360deg); }
+	}
+
+	/* 跳动霓虹频谱柱 */
+	#music-player .spectrum {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 3px;
+		height: 20px;
+	}
+	#music-player .spectrum span {
+		width: 3px;
+		height: 5px;
+		border-radius: 2px;
+		background: linear-gradient(180deg, #38bdf8, #a855f7);
+		transition: height 0.25s ease;
+	}
+	#music-player .spectrum.playing span {
+		animation: mp-eq 1s ease-in-out infinite;
+	}
+	#music-player .spectrum.playing span:nth-child(1) { animation-duration: 0.8s; }
+	#music-player .spectrum.playing span:nth-child(2) { animation-duration: 1.1s; animation-delay: 0.1s; }
+	#music-player .spectrum.playing span:nth-child(3) { animation-duration: 0.9s; animation-delay: 0.2s; }
+	#music-player .spectrum.playing span:nth-child(4) { animation-duration: 1.2s; animation-delay: 0.05s; }
+	#music-player .spectrum.playing span:nth-child(5) { animation-duration: 0.85s; animation-delay: 0.15s; }
+	@keyframes mp-eq {
+		0%, 100% { height: 5px; }
+		50% { height: 20px; }
+	}
+
+	/* 青紫渐变进度条 */
+	#music-player #mp-prog {
+		background: linear-gradient(90deg, #38bdf8, #a855f7);
+		box-shadow: 0 0 10px rgba(168, 85, 247, 0.6);
+	}
+</style>
+
 <script is:inline define:vars={{ trackJson, baseUrl }}>
 	const tracks = JSON.parse(trackJson);
 	const audio = document.getElementById("mp-audio");
@@ -102,6 +199,8 @@ const baseUrl = import.meta.env.BASE_URL;
 	const barEl = document.getElementById("mp-bar");
 	const curEl = document.getElementById("mp-cur");
 	const durEl = document.getElementById("mp-dur");
+	const artEl = document.getElementById("mp-vinyl");
+	const specEl = document.getElementById("mp-spectrum");
 
 	let idx = 0;
 	let open = false;
@@ -120,6 +219,9 @@ const baseUrl = import.meta.env.BASE_URL;
 		titleEl.textContent = tracks[idx].name;
 	}
 	function updateStatus(playing) {
+		// 黑胶旋转 + 频谱跳动联动
+		if (artEl) artEl.classList.toggle("playing", playing);
+		if (specEl) specEl.classList.toggle("playing", playing);
 		if (playing) {
 			statusEl.innerHTML = '<span id="mp-icon">♫</span> 播放中';
 			playBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-7 h-7"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';

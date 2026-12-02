@@ -1,14 +1,271 @@
 ---
-import ArchivePanel from "@components/ArchivePanel.svelte";
+import { Icon } from "astro-icon/components";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import { getSortedPostsList } from "../utils/content-utils";
+import { getDailyHeatmap } from "../utils/statistics";
+import { getPostUrlBySlug } from "../utils/url-utils";
 
 const sortedPostsList = await getSortedPostsList();
+const heat = await getDailyHeatmap();
+
+/** 判断闰年 */
+function isLeap(y: number): boolean {
+	return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+}
+
+/** 补零 */
+function pad(n: number): string {
+	return String(n).padStart(2, "0");
+}
+
+// ===== 写作热力图：按「周 × 7 天」生成格子（GitHub 风格，周日为第一行）=====
+type HeatCell = { y: number; m: number; d: number; words: number; posts: number; inYear: boolean };
+type HeatYearData = { year: number; weeks: HeatCell[][] };
+
+const heatYears: HeatYearData[] = heat.years.map((year) => {
+	const startOffset = new Date(year, 0, 1).getDay(); // 0=周日
+	const daysInYear = isLeap(year) ? 366 : 365;
+	const weekCount = Math.ceil((startOffset + daysInYear) / 7);
+	const weeks: HeatCell[][] = [];
+	for (let w = 0; w < weekCount; w++) {
+		const col: HeatCell[] = [];
+		for (let dow = 0; dow < 7; dow++) {
+			const dayIndex = w * 7 + dow - startOffset;
+			const inYear = dayIndex >= 0 && dayIndex < daysInYear;
+			if (!inYear) {
+				col.push({ y: year, m: 0, d: 0, words: 0, posts: 0, inYear: false });
+				continue;
+			}
+			const date = new Date(year, 0, 1 + dayIndex);
+			const y = date.getFullYear();
+			const m = date.getMonth() + 1;
+			const d = date.getDate();
+			col.push({ y, m, d, words: heat.words(y, m, d), posts: heat.posts(y, m, d), inYear: true });
+		}
+		weeks.push(col);
+	}
+	return { year, weeks };
+});
+
+/** 字数占比 → 青紫霓虹色阶（内联样式） */
+function heatStyle(ratio: number): string {
+	if (ratio <= 0) return "background: rgba(125,130,150,0.16);";
+	if (ratio < 0.25) return "background: rgba(56,189,248,0.3);";
+	if (ratio < 0.5) return "background: rgba(56,189,248,0.58);";
+	if (ratio < 0.75) return "background: linear-gradient(135deg, rgba(56,189,248,0.72), rgba(168,85,247,0.62));";
+	return "background: rgba(168,85,247,0.92); box-shadow: 0 0 10px rgba(168,85,247,0.6);";
+}
+
+// ===== 时间轴数据 =====
+const allCategories = Array.from(
+	new Set(sortedPostsList.map((p) => p.data.category?.trim() || "未分类")),
+);
+const categories = ["全部", ...allCategories];
+
+const timelineItems = sortedPostsList.map((post) => {
+	const d = new Date(post.data.published);
+	return {
+		slug: post.slug,
+		title: post.data.title,
+		category: post.data.category?.trim() || "未分类",
+		date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+		tags: post.data.tags ?? [],
+		description: post.data.description ?? "",
+	};
+});
 ---
 
 <MainGridLayout title={i18n(I18nKey.archive)}>
-    <ArchivePanel sortedPosts={sortedPostsList} client:only="svelte"></ArchivePanel>
+	<div class="flex flex-col gap-4">
+		<!-- 写作热力图 -->
+		<div class="card-base px-6 py-5 relative overflow-hidden">
+			<div class="font-bold text-base text-neutral-900 dark:text-neutral-100 mb-1 flex items-center gap-2">
+				<Icon name="material-symbols:calendar-month-rounded" class="w-5 h-5" style="color: oklch(0.72 0.14 var(--hue));"></Icon>
+				写作热力图
+			</div>
+			<div class="text-xs text-neutral-500 dark:text-neutral-400 mb-4">
+				每一天的颜色越亮，代表那天写得越多 · 累计 {heat.totalWords} 字
+			</div>
+
+			{heatYears.length === 0 ? (
+				<p class="text-sm text-neutral-500 dark:text-neutral-400">还没有任何写作记录，发表第一篇文章后这里会出现日历图。</p>
+			) : (
+				<div class="overflow-x-auto hide-scrollbar">
+					<div class="inline-flex flex-col gap-3 min-w-max">
+						{/* 星期刻度 */}
+						<div class="flex items-center gap-2">
+							<div class="w-10 shrink-0"></div>
+							<div class="flex flex-col gap-[3px] text-[10px] text-neutral-500 dark:text-neutral-500">
+								{["日", "一", "二", "三", "四", "五", "六"].map((w) => (
+									<div class="h-[11px] leading-[11px]">{w}</div>
+								))}
+							</div>
+						</div>
+						{/* 每个年份一行 */}
+						{heatYears.map((hy) => (
+							<div class="flex items-center gap-2">
+								<div class="w-10 shrink-0 text-right text-xs font-bold tabular-nums text-neutral-600 dark:text-neutral-400 pr-1">
+									{hy.year}
+								</div>
+								<div class="flex gap-[3px]">
+									{hy.weeks.map((week) => (
+										<div class="flex flex-col gap-[3px]">
+											{week.map((cell) => (
+												cell.inYear ? (
+													<div
+														class="w-[11px] h-[11px] rounded-[3px] cursor-default transition hover:scale-125"
+														style={heatStyle(heat.maxDayWords > 0 ? cell.words / heat.maxDayWords : 0)}
+														title={`${cell.y}年${cell.m}月${cell.d}日 · ${cell.words} 字 · ${cell.posts} 篇`}
+													></div>
+												) : (
+													<div class="w-[11px] h-[11px] rounded-[3px] opacity-0"></div>
+												)
+											))}
+										</div>
+									))}
+								</div>
+							</div>
+						))}
+					</div>
+				</div>
+			)}
+		</div>
+
+		<!-- 发光星轨时间轴 -->
+		<div class="card-base px-6 py-5 relative overflow-hidden">
+			<div class="flex flex-wrap items-center justify-between gap-3 mb-1">
+				<div class="font-bold text-base text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+					<Icon name="material-symbols:auto-awesome-motion-rounded" class="w-5 h-5" style="color: oklch(0.72 0.14 var(--hue));"></Icon>
+					星轨时间轴
+				</div>
+				<!-- 分类筛选 -->
+				<div id="category-filter" class="flex flex-wrap gap-2">
+					{categories.map((cat) => (
+						<button
+							data-cat={cat}
+							class:list={[
+								"text-xs px-3 py-1.5 rounded-full font-medium transition border",
+								cat === "全部"
+									? "cat-btn active bg-black/[0.06] dark:bg-white/10 border-[var(--primary)] text-neutral-900 dark:text-neutral-100"
+									: "cat-btn bg-transparent border-black/10 dark:border-white/15 text-neutral-600 dark:text-neutral-400 hover:border-[var(--primary)] hover:text-neutral-900 dark:hover:text-neutral-100",
+							]}
+						>
+							{cat}
+						</button>
+					))}
+				</div>
+			</div>
+
+			<div class="timeline mt-5">
+				<div class="timeline-rail"></div>
+				{timelineItems.length === 0 ? (
+					<p class="text-sm text-neutral-500 dark:text-neutral-400 pl-7">还没有文章。</p>
+				) : (
+					timelineItems.map((item) => (
+						<div class="timeline-item" data-category={item.category}>
+							<div class="timeline-node"></div>
+							<a href={getPostUrlBySlug(item.slug)} class="group block">
+								<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-1">
+									<span class="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+										{item.date}
+									</span>
+									<span class="text-xs px-2 py-0.5 rounded-full bg-[var(--btn-regular-bg)] dark:bg-black/25
+										text-neutral-600 dark:text-neutral-400">
+										{item.category}
+									</span>
+								</div>
+								<div class="font-bold text-neutral-900 dark:text-neutral-100 transition
+									group-hover:text-[var(--primary)]">
+									{item.title}
+								</div>
+								{item.description && (
+									<div class="mt-1 text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed line-clamp-2">
+										{item.description}
+									</div>
+								)}
+								{item.tags.length > 0 && (
+									<div class="mt-2 flex flex-wrap gap-1.5">
+										{item.tags.map((tag) => (
+											<span class="text-[10px] px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10
+												text-neutral-500 dark:text-neutral-400">
+												#{tag}
+											</span>
+										))}
+									</div>
+								)}
+							</a>
+						</div>
+					))
+				)}
+			</div>
+		</div>
+	</div>
 </MainGridLayout>
 
+<style is:global>
+	/* 发光星轨：青紫渐变光轨 + 脉冲节点 */
+	.timeline {
+		position: relative;
+	}
+	.timeline-rail {
+		position: absolute;
+		left: 6px;
+		top: 6px;
+		bottom: 6px;
+		width: 2px;
+		border-radius: 9999px;
+		background: linear-gradient(180deg, #38bdf8, #a855f7);
+		box-shadow: 0 0 12px rgba(56, 189, 248, 0.55), 0 0 20px rgba(168, 85, 247, 0.35);
+	}
+	.timeline-item {
+		position: relative;
+		padding-left: 26px;
+		padding-bottom: 20px;
+	}
+	.timeline-item:last-child {
+		padding-bottom: 0;
+	}
+	.timeline-node {
+		position: absolute;
+		left: 1px;
+		top: 4px;
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		background: linear-gradient(135deg, #38bdf8, #a855f7);
+		border: 2px solid var(--card-bg, #0f1423);
+		animation: node-pulse 2.4s ease-in-out infinite;
+	}
+	@keyframes node-pulse {
+		0%, 100% { box-shadow: 0 0 6px rgba(168, 85, 247, 0.5); }
+		50% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.95); }
+	}
+	/* 分类筛选按钮激活态 */
+	#category-filter .cat-btn.active {
+		background: linear-gradient(90deg, rgba(56, 189, 248, 0.16), rgba(168, 85, 247, 0.16));
+		border-color: var(--primary);
+		color: var(--primary);
+	}
+</style>
+
+<script>
+	// 分类筛选：事件委托绑定在 document（常驻），Swup 无刷新切换后依然生效
+	if (!window.__archiveFilterBound) {
+		window.__archiveFilterBound = true;
+		document.addEventListener("click", (e) => {
+			const btn = (e.target as HTMLElement | null)?.closest?.("#category-filter button") as HTMLElement | null;
+			if (!btn) return;
+			const cat = btn.dataset.cat;
+			document.querySelectorAll("#category-filter button").forEach((b) => {
+				b.classList.toggle("active", b === btn);
+			});
+			document.querySelectorAll(".timeline-item").forEach((item) => {
+				const el = item as HTMLElement;
+				const match = cat === "全部" || el.dataset.category === cat;
+				el.style.display = match ? "" : "none";
+			});
+		});
+	}
+</script>
