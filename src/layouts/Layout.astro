@@ -5,6 +5,7 @@ import "@fontsource/roboto/700.css";
 
 import ConfigCarrier from "@components/ConfigCarrier.astro";
 import MusicPlayer from "@components/widget/MusicPlayer.astro";
+import BlogAssistant from "@components/widget/BlogAssistant.astro";
 import TechParticleEffects from "@components/TechParticleEffects.astro";
 import { profileConfig, siteConfig } from "@/config";
 import {
@@ -169,6 +170,7 @@ const bannerOffset =
 
 		<!-- 全站背景音乐播放器 -->
 		<MusicPlayer />
+		<BlogAssistant />
 
 		<!-- increase the page height during page transition to prevent the scrolling animation from jumping -->
 		<div id="page-height-extend" class="hidden h-[300vh]"></div>

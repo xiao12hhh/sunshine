@@ -30,3 +30,7 @@ yarn.lock
 # ide
 .idea
 *.iml
+
+# Cloudflare local state and credentials
+.wrangler/
+.dev.vars*

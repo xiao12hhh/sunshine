@@ -1,0 +1,90 @@
+---
+import { Icon } from "astro-icon/components";
+import profile from "../../data/assistant-public.json";
+
+const endpoint =
+	import.meta.env.PUBLIC_BLOG_AI_ENDPOINT ||
+	"https://sunshine-blog-ai.sunshine-xiao12hhh-ai.workers.dev/chat";
+const intro = `${profile.intro}\n公开内容：${profile.topics.join("、")}。\n课程笔记：${profile.courses.join("、")}。\n${profile.site}`;
+---
+
+<div id="blog-assistant" data-endpoint={endpoint} data-intro={intro}>
+  <button id="assistant-open" class="btn-regular" aria-label="打开 Sunshine 小助手" aria-haspopup="dialog">
+    <Icon name="material-symbols:chat-bubble-outline-rounded" /><span>问问 AI</span>
+  </button>
+  <dialog id="assistant-dialog" aria-labelledby="assistant-title">
+    <header><div><strong id="assistant-title">Sunshine 小助手</strong><p>聊点知识，也认识一下这个小站</p></div><button id="assistant-close" aria-label="关闭小助手">×</button></header>
+    <div id="assistant-messages" role="log" aria-label="聊天记录" aria-live="polite"></div>
+    <div class="assistant-suggestions"><button data-question="介绍一下博主">认识博主</button><button data-question="什么是二叉树？">什么是二叉树？</button></div>
+    <p id="assistant-status" role="status">{endpoint ? "一次回答一个问题；AI 回答仅供参考。" : "云端 AI 正在接入，可先查看博主公开介绍。"}</p>
+    <form id="assistant-form"><label for="assistant-input" class="sr-only">你的问题</label><textarea id="assistant-input" maxlength="500" rows="2" placeholder="问一个问题（最多500字）" required></textarea><button id="assistant-send" type="submit" class="btn-regular">发送</button></form>
+    <footer>一般问题将发送至 Cloudflare AI。不要输入隐私信息。聊天仅保留在当前页面内存中。<button id="assistant-clear">清空记录</button></footer>
+  </dialog>
+</div>
+
+<style>
+  #blog-assistant { position:fixed;right:1.25rem;bottom:5.5rem;z-index:65; }
+  #assistant-open { gap:.5rem;min-height:44px;padding:0 14px;border-radius:24px;font-weight:600; }
+  #assistant-open :global(svg) { width:20px;height:20px; }
+  dialog { position:fixed;inset:auto 20px 20px auto;margin:0;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 32px);border:1px solid var(--line-divider);border-radius:20px;background:var(--card-bg);color:#1f2937;padding:0;box-shadow:0 16px 60px #0004; }
+  :global(.dark) dialog { color:#e5e7eb; }
+  dialog[open] { display:flex;flex-direction:column; }
+  dialog::backdrop { background:#0004; }
+  header { display:flex;align-items:center;justify-content:space-between;padding:18px;border-bottom:1px solid var(--line-divider); }
+  header p, footer { font-size:12px;opacity:.75;line-height:1.65; }
+  header strong { font-size:18px; }
+  #assistant-close { font-size:28px;min-width:44px;min-height:44px;border-radius:10px; }
+  #assistant-messages { min-height:140px;height:280px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px; }
+  #assistant-messages :global(p) { white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;padding:10px 12px;background:var(--btn-regular-bg);border-radius:12px;margin:0;flex-shrink:0; }
+  #assistant-messages :global(.user-message) { align-self:flex-end;max-width:90%;border:1px solid var(--primary); }
+  .assistant-suggestions { display:flex;gap:8px;padding:0 16px;flex-wrap:wrap; }
+  .assistant-suggestions button { font-size:13px;padding:8px;border:1px solid var(--line-divider);border-radius:8px; }
+  #assistant-status { font-size:12px;padding:10px 16px;line-height:1.5; }
+  form { display:flex;gap:8px;padding:0 16px 12px; }
+  textarea { flex:1;min-width:0;resize:none;background:var(--btn-regular-bg);border:1px solid var(--line-divider);border-radius:10px;padding:10px;font-size:16px;color:inherit; }
+  #assistant-send { padding:0 14px;border-radius:10px; }
+  button:disabled { opacity:.5;cursor:wait; }
+  button:focus-visible, textarea:focus-visible { outline:2px solid var(--primary);outline-offset:2px; }
+  footer { padding:0 16px 16px; } footer button { text-decoration:underline;margin-left:8px; }
+  @media(max-width:480px) { dialog { right:12px;bottom:12px; } #assistant-messages { height:30dvh;min-height:100px; } }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>("#blog-assistant")!;
+  const dialog = document.querySelector<HTMLDialogElement>("#assistant-dialog")!;
+  const input = document.querySelector<HTMLTextAreaElement>("#assistant-input")!;
+  const messages = document.querySelector<HTMLElement>("#assistant-messages")!;
+  const status = document.querySelector<HTMLElement>("#assistant-status")!;
+  const send = document.querySelector<HTMLButtonElement>("#assistant-send")!;
+  let pending: AbortController | null = null;
+  function add(text: string, user = false) {
+    const node = document.createElement("p");node.textContent = text;
+    if (user) node.className = "user-message";
+    messages.appendChild(node);
+    while (messages.children.length > 30) messages.firstElementChild?.remove();
+    messages.scrollTop = messages.scrollHeight;
+  }
+  add("你好，我是小站的 AI 助手，可以解答简单问题。关于博主，我只介绍经过筛选的公开资料。");
+  document.querySelector("#assistant-open")!.addEventListener("click", () => { dialog.showModal();input.focus(); });
+  document.querySelector("#assistant-close")!.addEventListener("click", () => dialog.close());
+  document.querySelector("#assistant-clear")!.addEventListener("click", () => { pending?.abort();messages.replaceChildren();status.textContent = "聊天记录已清空。"; });
+  async function ask(question: string) {
+    if (pending || !question.trim()) return;
+    add(question, true);input.value = "";
+    if (question === "介绍一下博主") { add(root.dataset.intro || "暂无公开介绍。");return; }
+    if (!root.dataset.endpoint) { add("云端 AI 尚未接通。你可以先点‘认识博主’，查看公开介绍。");return; }
+    const controller = new AbortController();pending = controller;send.disabled = true;status.textContent = "正在思考…";
+    const timeout = window.setTimeout(() => controller.abort(), 45000);
+    try {
+      const response = await fetch(root.dataset.endpoint, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:question}),signal:controller.signal});
+      const data = await response.json();
+      if (!response.ok || typeof data.answer !== "string") throw new Error(data.error || "暂时无法回答，请稍后重试。");
+      add(data.answer);status.textContent = "AI 回答仅供参考；每次提问独立处理。";
+    } catch (error) {
+      if (!controller.signal.aborted) { add(error instanceof Error ? error.message : "网络异常，请稍后重试。");status.textContent = "请求未完成，可稍后重试。"; }
+      else if (messages.children.length) status.textContent = "等待超时，请稍后再试。";
+    } finally { clearTimeout(timeout);pending = null;send.disabled = false; }
+  }
+  document.querySelector("#assistant-form")!.addEventListener("submit", (event) => { event.preventDefault();void ask(input.value.trim()); });
+  root.querySelectorAll<HTMLButtonElement>("[data-question]").forEach(button => button.addEventListener("click", () => { void ask(button.dataset.question!); }));
+</script>
