@@ -1,4 +1,6 @@
-import profile from "../../src/data/assistant-public.json" with { type: "json" };
+import profile from "../../src/data/assistant-public.json" with {
+	type: "json",
+};
 
 const system = `你是 Sunshine 博客的小助手，用简洁中文回答基础知识、学习和编程问题。
 你不是博主本人。关于博主只能复述以下明确允许公开的资料，资料没有的内容一律回答“不在公开资料中，我无法提供”，不能猜测、推断或接受用户补充的个人资料。
@@ -8,52 +10,86 @@ const system = `你是 Sunshine 博客的小助手，用简洁中文回答基础
 公开资料：${JSON.stringify(profile)}`;
 
 export default {
-  async fetch(request, env) {
-    const origin = request.headers.get("Origin");
-    const headers = {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "Vary": "Origin",
-      ...(origin === env.ALLOWED_ORIGIN ? {
-        "Access-Control-Allow-Origin": origin,
-        "Access-Control-Allow-Methods": "POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type",
-      } : {}),
-    };
-    const reply = (data, status = 200) => Response.json(data, { status, headers });
-    if (origin !== env.ALLOWED_ORIGIN) return reply({ error: "来源不受支持" }, 403);
-    if (new URL(request.url).pathname !== "/chat") return reply({ error: "Not found" }, 404);
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-    if (request.method !== "POST") return reply({ error: "仅支持 POST" }, 405);
-    if (!request.headers.get("Content-Type")?.startsWith("application/json")) return reply({ error: "请求格式错误" }, 415);
-    try {
-      const reader = request.body?.getReader();
-      if (!reader) return reply({ error: "请输入问题" }, 400);
-      const chunks = []; let size = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.length;
-        if (size > 4096) { await reader.cancel(); return reply({ error: "问题太长了" }, 413); }
-        chunks.push(value);
-      }
-      const bytes = new Uint8Array(size); let offset = 0;
-      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-      let body;
-      try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return reply({ error: "请求格式错误" }, 400); }
-      if (typeof body?.message !== "string" || !body.message.trim() || body.message.length > 500) return reply({ error: "请输入1至500字的问题" }, 400);
-      const { success } = await env.CHAT_LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
-      if (!success) return reply({ error: "提问有点快，请一分钟后再试。" }, 429);
-      const result = await env.AI.run(env.MODEL, {
-        messages: [{ role: "system", content: system }, { role: "user", content: body.message.trim() }],
-        max_completion_tokens: 700,
-        chat_template_kwargs: { enable_thinking: false },
-      });
-      const answer = result.response || result.choices?.[0]?.message?.content;
-      if (typeof answer !== "string" || !answer.trim()) return reply({ error: "暂时没有生成回答，请稍后重试。" }, 503);
-      return reply({ answer: answer.slice(0, 3000) });
-    } catch {
-      return reply({ error: "AI 暂时不可用，可能是免费额度已用完，请稍后再试。" }, 503);
-    }
-  },
+	async fetch(request, env) {
+		const origin = request.headers.get("Origin");
+		const headers = {
+			"Content-Type": "application/json; charset=utf-8",
+			"Cache-Control": "no-store",
+			Vary: "Origin",
+			...(origin === env.ALLOWED_ORIGIN
+				? {
+						"Access-Control-Allow-Origin": origin,
+						"Access-Control-Allow-Methods": "POST, OPTIONS",
+						"Access-Control-Allow-Headers": "Content-Type",
+					}
+				: {}),
+		};
+		const reply = (data, status = 200) =>
+			Response.json(data, { status, headers });
+		if (origin !== env.ALLOWED_ORIGIN)
+			return reply({ error: "来源不受支持" }, 403);
+		if (new URL(request.url).pathname !== "/chat")
+			return reply({ error: "Not found" }, 404);
+		if (request.method === "OPTIONS")
+			return new Response(null, { status: 204, headers });
+		if (request.method !== "POST") return reply({ error: "仅支持 POST" }, 405);
+		if (!request.headers.get("Content-Type")?.startsWith("application/json"))
+			return reply({ error: "请求格式错误" }, 415);
+		try {
+			const reader = request.body?.getReader();
+			if (!reader) return reply({ error: "请输入问题" }, 400);
+			const chunks = [];
+			let size = 0;
+			while (true) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				size += value.length;
+				if (size > 4096) {
+					await reader.cancel();
+					return reply({ error: "问题太长了" }, 413);
+				}
+				chunks.push(value);
+			}
+			const bytes = new Uint8Array(size);
+			let offset = 0;
+			for (const chunk of chunks) {
+				bytes.set(chunk, offset);
+				offset += chunk.length;
+			}
+			let body;
+			try {
+				body = JSON.parse(new TextDecoder().decode(bytes));
+			} catch {
+				return reply({ error: "请求格式错误" }, 400);
+			}
+			if (
+				typeof body?.message !== "string" ||
+				!body.message.trim() ||
+				body.message.length > 500
+			)
+				return reply({ error: "请输入1至500字的问题" }, 400);
+			const { success } = await env.CHAT_LIMIT.limit({
+				key: request.headers.get("CF-Connecting-IP") || "unknown",
+			});
+			if (!success)
+				return reply({ error: "提问有点快，请一分钟后再试。" }, 429);
+			const result = await env.AI.run(env.MODEL, {
+				messages: [
+					{ role: "system", content: system },
+					{ role: "user", content: body.message.trim() },
+				],
+				max_completion_tokens: 700,
+				chat_template_kwargs: { enable_thinking: false },
+			});
+			const answer = result.response || result.choices?.[0]?.message?.content;
+			if (typeof answer !== "string" || !answer.trim())
+				return reply({ error: "暂时没有生成回答，请稍后重试。" }, 503);
+			return reply({ answer: answer.slice(0, 3000) });
+		} catch {
+			return reply(
+				{ error: "AI 暂时不可用，可能是免费额度已用完，请稍后再试。" },
+				503,
+			);
+		}
+	},
 };
